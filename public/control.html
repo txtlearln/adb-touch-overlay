@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ADB Touch Overlay — Control Panel</title>
+  <style>
+    :root {
+      --bg: #0d1017;
+      --panel: #151a24;
+      --panel-2: #1c2331;
+      --border: #2a3345;
+      --text: #e8edf5;
+      --muted: #8c98ad;
+      --accent: #00f5ff;
+      --ok: #2ee59d;
+      --warn: #ffb84d;
+      --err: #ff5c77;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    .wrap {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 20px;
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 18px;
+    }
+    @media (max-width: 900px) {
+      .wrap { grid-template-columns: 1fr; }
+    }
+    header {
+      grid-column: 1 / -1;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 18px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      letter-spacing: 0.2px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .badge {
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(0, 245, 255, 0.12);
+      color: var(--accent);
+      border: 1px solid rgba(0, 245, 255, 0.3);
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      font-size: 0.85rem;
+    }
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--warn);
+      box-shadow: 0 0 8px var(--warn);
+    }
+    .dot.ok { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+    .dot.err { background: var(--err); box-shadow: 0 0 8px var(--err); }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .card h2 {
+      margin: 0;
+      font-size: 0.95rem;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--muted);
+    }
+    .preview-box {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background:
+        linear-gradient(45deg, #1b2230 25%, transparent 25%),
+        linear-gradient(-45deg, #1b2230 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #1b2230 75%),
+        linear-gradient(-45deg, transparent 75%, #1b2230 75%);
+      background-size: 24px 24px;
+      background-position: 0 0, 0 12px, 12px -12px, -12px 0px;
+      background-color: #131822;
+    }
+    .preview-box.bright-bg {
+      background: linear-gradient(135deg, #f4f7fb 0%, #dfe7f2 50%, #1a2130 50%, #0d111a 100%);
+    }
+    #previewCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .preview-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .control-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.86rem;
+    }
+    .val {
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    input[type="text"], select {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      flex: 1;
+      min-width: 150px;
+    }
+    input[type="color"] {
+      width: 44px;
+      height: 32px;
+      border: 1px solid var(--border);
+      background: transparent;
+      border-radius: 6px;
+      cursor: pointer;
+      padding: 2px;
+    }
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    button {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 0.84rem;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    button:hover {
+      border-color: var(--accent);
+    }
+    button.active {
+      background: rgba(0, 245, 255, 0.15);
+      border-color: var(--accent);
+      color: #fff;
+      font-weight: 600;
+    }
+    button.primary {
+      background: #0ea5b7;
+      border-color: #14c6dc;
+      color: #061318;
+      font-weight: 700;
+    }
+    button.primary:hover {
+      background: #14c6dc;
+    }
+    button.danger {
+      border-color: rgba(255, 92, 119, 0.45);
+      color: #ff8ea1;
+    }
+    button.danger:hover {
+      background: rgba(255, 92, 119, 0.14);
+      border-color: var(--err);
+    }
+    .checks {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px 14px;
+      font-size: 0.86rem;
+    }
+    label.check {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      user-select: none;
+    }
+    label.check input {
+      accent-color: var(--accent);
+      width: 16px;
+      height: 16px;
+      cursor: pointer;
+    }
+    .obs-box {
+      background: #0a0d14;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 0.86rem;
+      color: var(--accent);
+    }
+    .hint {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin: 0;
+    }
+    .err-msg {
+      font-size: 0.8rem;
+      color: var(--err);
+      margin: 0;
+      display: none;
+    }
+    .metrics {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .metrics b { color: var(--text); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>ADB Touch Overlay <span class="badge" id="versionBadge">v1.1.0</span></h1>
+        <div class="metrics" id="deviceMeta">Waiting for Android device...</div>
+      </div>
+      <div class="status-pill">
+        <span class="dot" id="statusDot"></span>
+        <span id="statusText">Connecting...</span>
+      </div>
+    </header>
+
+    <!-- LEFT COLUMN: Live Preview + OBS Setup + ADB Connection -->
+    <div style="display:flex; flex-direction:column; gap:18px;">
+      <section class="card">
+        <div class="row">
+          <h2>Live Touch Preview</h2>
+          <div class="btn-row">
+            <button id="bgToggleBtn" title="Test visibility against both bright white and dark backgrounds">Split Bright/Dark BG</button>
+            <button id="testTapBtn" class="primary">Test Taps &amp; Slide</button>
+          </div>
+        </div>
+        <div class="preview-box" id="previewBox">
+          <canvas id="previewCanvas"></canvas>
+        </div>
+        <div class="preview-meta">
+          <span>Active fingers: <strong id="activeCount">0</strong> &nbsp;|&nbsp; Event rate: <strong id="hzRate">0</strong> Hz</span>
+          <label class="check">
+            <input type="checkbox" id="showAlignment" />
+            Show Alignment Grid in OBS
+          </label>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>OBS Studio Browser Source</h2>
+        <div class="obs-box">
+          <span id="obsUrl">http://127.0.0.1:8765/overlay</span>
+          <button id="copyObsBtn">Copy URL</button>
+        </div>
+        <p class="hint">
+          In OBS: <b>Sources → + → Browser</b> → paste the URL above, match your tablet's aspect ratio (e.g. <b>1920 × 1200</b> for 16:10 or <b>1920 × 1080</b> for 16:9), and place it above your Capture Card source. Toggle <b>Show Alignment Grid in OBS</b> while positioning corners, then uncheck it.
+        </p>
+      </section>
+
+      <section class="card">
+        <div class="row">
+          <h2>ADB Device &amp; Wireless Connection</h2>
+          <div class="btn-row" id="connModeButtons">
+            <button data-autoconnect="false">Manual (Default)</button>
+            <button data-autoconnect="true">Auto-Connect</button>
+          </div>
+        </div>
+        <div class="row">
+          <select id="deviceSelect" aria-label="Connected ADB device">
+            <option value="">Auto-detect device</option>
+          </select>
+          <button id="refreshDevicesBtn">Refresh</button>
+          <button id="disconnectBtn" class="danger" title="Stop streaming, disconnect wireless ADB, and kill ADB server">Disconnect ADB</button>
+        </div>
+        <div class="row">
+          <input type="text" id="adbAddr" placeholder="192.168.1.50:38181 (IP:Port)" />
+          <button id="connectBtn">Connect</button>
+          <button id="reconnectBtn">Reconnect</button>
+        </div>
+        <p class="err-msg" id="adbErr"></p>
+        <p class="hint" id="connModeHint">
+          <b>Manual mode:</b> ADB Wi-Fi auto-connect is disabled (<code>ADB_MDNS=0</code>). Enter your tablet's <code>IP:Port</code> and click <b>Connect</b> when ready. Clicking <b>Disconnect ADB</b> or closing the server stops <code>adb</code> completely.
+        </p>
+      </section>
+    </div>
+
+    <!-- RIGHT COLUMN: Sync, Rotation, Visual Styling -->
+    <div style="display:flex; flex-direction:column; gap:18px;">
+      <section class="card">
+        <h2>Sync &amp; Orientation</h2>
+
+        <div class="control-group">
+          <div class="control-label">
+            <span>Capture-Card Sync Delay</span>
+            <span class="val"><span id="delayVal">50</span> ms</span>
+          </div>
+          <input type="range" id="delayMs" min="0" max="250" step="1" value="50" />
+          <div class="btn-row">
+            <button data-delay-delta="-10">-10 ms</button>
+            <button data-delay-delta="-1">-1 ms</button>
+            <button data-delay-delta="1">+1 ms</button>
+            <button data-delay-delta="10">+10 ms</button>
+          </div>
+          <p class="hint">Wireless ADB touch usually arrives earlier than capture-card video. Increase delay until touch rings match the exact frame notes hit the judgment line.</p>
+        </div>
+
+        <div class="control-group">
+          <div class="control-label">
+            <span>Screen Rotation</span>
+            <button id="detectRotBtn" style="padding:3px 9px; font-size:0.78rem;">Auto-Detect</button>
+          </div>
+          <div class="btn-row" id="rotButtons">
+            <button data-rot="0">0° Portrait</button>
+            <button data-rot="90">90° Landscape</button>
+            <button data-rot="180">180° Portrait</button>
+            <button data-rot="270">270° Landscape</button>
+          </div>
+          <div class="checks" style="margin-top:4px;">
+            <label class="check"><input type="checkbox" id="flipX" /> Flip X</label>
+            <label class="check"><input type="checkbox" id="flipY" /> Flip Y</label>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Rhythm-Game Visual Style</h2>
+
+        <div class="btn-row" id="presetButtons">
+          <button data-preset="neon-cyan">Neon Cyan</button>
+          <button data-preset="arcade-pink">Arcade Pink</button>
+          <button data-preset="rainbow">Rainbow Multi-Finger</button>
+          <button data-preset="crisp-white">Crisp White</button>
+        </div>
+
+        <div class="row">
+          <label style="font-size:0.86rem;">Ring Color</label>
+          <input type="color" id="color" value="#00f5ff" />
+        </div>
+
+        <div class="control-group">
+          <div class="control-label"><span>Ring Size</span><span class="val"><span id="radiusVal">34</span> px</span></div>
+          <input type="range" id="radius" min="14" max="90" step="1" value="34" />
+        </div>
+
+        <div class="control-group">
+          <div class="control-label"><span>Ring Thickness</span><span class="val"><span id="strokeVal">5</span> px</span></div>
+          <input type="range" id="strokeWidth" min="2" max="14" step="1" value="5" />
+        </div>
+
+        <div class="control-group">
+          <div class="control-label"><span>Opacity</span><span class="val"><span id="opacityVal">95</span>%</span></div>
+          <input type="range" id="opacity" min="0.2" max="1" step="0.05" value="0.95" />
+        </div>
+
+        <div class="control-group">
+          <div class="control-label"><span>Slide / Flick Trail Duration</span><span class="val"><span id="trailVal">160</span> ms</span></div>
+          <input type="range" id="trailDurationMs" min="0" max="400" step="10" value="160" />
+        </div>
+
+        <div class="checks">
+          <label class="check"><input type="checkbox" id="darkOutline" /> High-Contrast Dark Outline</label>
+          <label class="check"><input type="checkbox" id="glow" /> Neon Glow</label>
+          <label class="check"><input type="checkbox" id="tapRipple" /> Tap Ripple Burst</label>
+          <label class="check"><input type="checkbox" id="rainbowPerFinger" /> Color per Finger</label>
+          <label class="check"><input type="checkbox" id="showSlotNumber" /> Show Finger #</label>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script src="/renderer.js"></script>
+  <script>
+    (function () {
+      const PRESETS = {
+        'neon-cyan': {
+          preset: 'neon-cyan', color: '#00f5ff', rainbowPerFinger: false,
+          darkOutline: true, glow: true, fillAlpha: 0.22, strokeWidth: 5, radius: 34, trailDurationMs: 160
+        },
+        'arcade-pink': {
+          preset: 'arcade-pink', color: '#ff2e93', rainbowPerFinger: false,
+          darkOutline: true, glow: true, fillAlpha: 0.24, strokeWidth: 6, radius: 36, trailDurationMs: 180
+        },
+        'rainbow': {
+          preset: 'rainbow', color: '#00f5ff', rainbowPerFinger: true,
+          darkOutline: true, glow: true, fillAlpha: 0.22, strokeWidth: 5, radius: 34, trailDurationMs: 180
+        },
+        'crisp-white': {
+          preset: 'crisp-white', color: '#ffffff', rainbowPerFinger: false,
+          darkOutline: true, glow: false, fillAlpha: 0.16, strokeWidth: 6, radius: 32, trailDurationMs: 120
+        }
+      };
+
+      const canvas = document.getElementById('previewCanvas');
+      const renderer = window.createTouchRenderer(canvas);
+      const deviceSelect = document.getElementById('deviceSelect');
+      let currentConfig = {};
+      let saveTimer = null;
+      let lastDevicesKey = '';
+
+      document.getElementById('obsUrl').textContent = `${window.location.origin}/overlay`;
+
+      function postConfig(patch) {
+        currentConfig = { ...currentConfig, ...patch };
+        renderer.setConfig(currentConfig);
+        syncControlsFromConfig(currentConfig);
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(() => {
+          fetch('/api/config', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(patch)
+          }).catch(() => {});
+        }, 30);
+      }
+
+      function syncControlsFromConfig(cfg) {
+        document.getElementById('delayMs').value = cfg.delayMs ?? 50;
+        document.getElementById('delayVal').textContent = cfg.delayMs ?? 50;
+        document.getElementById('radius').value = cfg.radius ?? 34;
+        document.getElementById('radiusVal').textContent = cfg.radius ?? 34;
+        document.getElementById('strokeWidth').value = cfg.strokeWidth ?? 5;
+        document.getElementById('strokeVal').textContent = cfg.strokeWidth ?? 5;
+        document.getElementById('opacity').value = cfg.opacity ?? 0.95;
+        document.getElementById('opacityVal').textContent = Math.round((cfg.opacity ?? 0.95) * 100);
+        document.getElementById('trailDurationMs').value = cfg.trailDurationMs ?? 160;
+        document.getElementById('trailVal').textContent = cfg.trailDurationMs ?? 160;
+        document.getElementById('color').value = cfg.color || '#00f5ff';
+
+        for (const id of ['flipX', 'flipY', 'darkOutline', 'glow', 'tapRipple', 'rainbowPerFinger', 'showSlotNumber', 'showAlignment']) {
+          document.getElementById(id).checked = Boolean(cfg[id]);
+        }
+
+        document.querySelectorAll('#rotButtons button').forEach((btn) => {
+          btn.classList.toggle('active', Number(btn.dataset.rot) === Number(cfg.rotation));
+        });
+        document.querySelectorAll('#presetButtons button').forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.preset === cfg.preset);
+        });
+        const isAuto = Boolean(cfg.autoConnect);
+        document.querySelectorAll('#connModeButtons button').forEach((btn) => {
+          btn.classList.toggle('active', (btn.dataset.autoconnect === 'true') === isAuto);
+        });
+        const hintEl = document.getElementById('connModeHint');
+        if (hintEl) {
+          hintEl.innerHTML = isAuto
+            ? '<b>Auto-Connect mode:</b> Automatically discovers and reconnects paired devices on Wi-Fi. Clicking <b>Disconnect ADB</b> or closing the server still stops <code>adb</code> completely.'
+            : '<b>Manual mode:</b> ADB Wi-Fi auto-connect is disabled (<code>ADB_MDNS=0</code>). Enter your tablet\'s <code>IP:Port</code> and click <b>Connect</b> when ready. Clicking <b>Disconnect ADB</b> or closing the server stops <code>adb</code> completely.';
+        }
+      }
+
+      function syncDeviceDropdown(devices, activeSerial) {
+        const list = Array.isArray(devices) ? devices : [];
+        const key = JSON.stringify(list) + '|' + (activeSerial || '');
+        if (key === lastDevicesKey) return;
+        lastDevicesKey = key;
+
+        deviceSelect.innerHTML = '';
+        if (list.length === 0) {
+          const opt = document.createElement('option');
+          opt.value = '';
+          opt.textContent = 'No ADB devices attached';
+          deviceSelect.appendChild(opt);
+          return;
+        }
+        for (const d of list) {
+          const opt = document.createElement('option');
+          opt.value = d.serial;
+          const label = d.model ? `${d.model} (${d.serial})` : d.serial;
+          opt.textContent = d.wireless ? `[Wi-Fi] ${label}` : `[USB] ${label}`;
+          if (d.serial === activeSerial) opt.selected = true;
+          deviceSelect.appendChild(opt);
+        }
+      }
+
+      function updateStatusUI(st) {
+        if (st.version) {
+          document.getElementById('versionBadge').textContent = 'v' + st.version;
+        }
+        const dot = document.getElementById('statusDot');
+        dot.className = 'dot ' + (st.connected ? 'ok' : (st.lastError ? 'err' : ''));
+        document.getElementById('statusText').textContent = st.statusText || 'Unknown';
+        document.getElementById('activeCount').textContent = st.activeCount ?? 0;
+        document.getElementById('hzRate').textContent = st.eventsPerSec ?? 0;
+
+        syncDeviceDropdown(st.devices, st.deviceSerial);
+
+        const meta = document.getElementById('deviceMeta');
+        if (st.deviceSerial && st.touchPath) {
+          meta.innerHTML =
+            `<span>Device: <b>${st.deviceSerial}</b></span>` +
+            `<span>Sensor: <b>${st.touchName || st.touchPath}</b> (${st.touchPath})</span>` +
+            `<span>Slots: <b>${st.maxSlots}</b></span>`;
+        } else {
+          meta.textContent = st.deviceSerial ? `Device: ${st.deviceSerial}` : 'No Android device connected via ADB';
+        }
+
+        const errEl = document.getElementById('adbErr');
+        if (st.lastError && !st.connected) {
+          errEl.textContent = st.lastError;
+          errEl.style.display = 'block';
+        } else {
+          errEl.style.display = 'none';
+        }
+      }
+
+      const rangeBindings = [
+        ['delayMs', 'delayVal', Number],
+        ['radius', 'radiusVal', Number],
+        ['strokeWidth', 'strokeVal', Number],
+        ['trailDurationMs', 'trailVal', Number]
+      ];
+      for (const [id, valId, cast] of rangeBindings) {
+        document.getElementById(id).addEventListener('input', (e) => {
+          const v = cast(e.target.value);
+          document.getElementById(valId).textContent = v;
+          postConfig({ [id]: v });
+        });
+      }
+      document.getElementById('opacity').addEventListener('input', (e) => {
+        const v = Number(e.target.value);
+        document.getElementById('opacityVal').textContent = Math.round(v * 100);
+        postConfig({ opacity: v });
+      });
+      document.getElementById('color').addEventListener('input', (e) => {
+        postConfig({ color: e.target.value, preset: 'custom', rainbowPerFinger: false });
+      });
+
+      for (const id of ['flipX', 'flipY', 'darkOutline', 'glow', 'tapRipple', 'rainbowPerFinger', 'showSlotNumber', 'showAlignment']) {
+        document.getElementById(id).addEventListener('change', (e) => {
+          postConfig({ [id]: e.target.checked });
+        });
+      }
+
+      document.querySelectorAll('[data-delay-delta]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const next = Math.min(250, Math.max(0, (Number(currentConfig.delayMs) || 0) + Number(btn.dataset.delayDelta)));
+          postConfig({ delayMs: next });
+        });
+      });
+
+      document.querySelectorAll('#rotButtons button').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          postConfig({ rotation: Number(btn.dataset.rot) });
+        });
+      });
+
+      document.querySelectorAll('#presetButtons button').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const p = PRESETS[btn.dataset.preset];
+          if (p) postConfig(p);
+        });
+      });
+
+      document.querySelectorAll('#connModeButtons button').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const nextAuto = btn.dataset.autoconnect === 'true';
+          if (Boolean(currentConfig.autoConnect) === nextAuto) return;
+          postConfig({ autoConnect: nextAuto });
+        });
+      });
+
+      document.getElementById('bgToggleBtn').addEventListener('click', () => {
+        document.getElementById('previewBox').classList.toggle('bright-bg');
+      });
+      document.getElementById('testTapBtn').addEventListener('click', () => {
+        fetch('/api/test-tap', { method: 'POST' });
+      });
+      document.getElementById('copyObsBtn').addEventListener('click', async () => {
+        const url = document.getElementById('obsUrl').textContent;
+        try {
+          await navigator.clipboard.writeText(url);
+          const btn = document.getElementById('copyObsBtn');
+          btn.textContent = 'Copied!';
+          setTimeout(() => { btn.textContent = 'Copy URL'; }, 1200);
+        } catch {}
+      });
+      document.getElementById('detectRotBtn').addEventListener('click', async () => {
+        const res = await fetch('/api/detect-orientation', { method: 'POST' });
+        const data = await res.json();
+        if (data.config) {
+          currentConfig = data.config;
+          renderer.setConfig(currentConfig);
+          syncControlsFromConfig(currentConfig);
+        }
+      });
+
+      deviceSelect.addEventListener('change', () => {
+        const serial = deviceSelect.value;
+        if (!serial) return;
+        fetch('/api/select-device', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ serial })
+        });
+      });
+
+      document.getElementById('refreshDevicesBtn').addEventListener('click', async () => {
+        const res = await fetch('/api/devices');
+        const data = await res.json();
+        syncDeviceDropdown(data.devices, data.activeSerial);
+      });
+
+      document.getElementById('disconnectBtn').addEventListener('click', () => {
+        fetch('/api/disconnect', { method: 'POST' });
+      });
+
+      document.getElementById('reconnectBtn').addEventListener('click', () => {
+        fetch('/api/reconnect', { method: 'POST' });
+      });
+
+      document.getElementById('connectBtn').addEventListener('click', async () => {
+        const addr = document.getElementById('adbAddr').value.trim();
+        const errEl = document.getElementById('adbErr');
+        errEl.style.display = 'none';
+        const res = await fetch('/api/connect', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ address: addr })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          errEl.textContent = data.error || 'Failed to connect';
+          errEl.style.display = 'block';
+        }
+      });
+
+      function connectSse() {
+        const es = new EventSource('/events');
+        es.addEventListener('config', (e) => {
+          try {
+            currentConfig = JSON.parse(e.data);
+            renderer.setConfig(currentConfig);
+            syncControlsFromConfig(currentConfig);
+          } catch {}
+        });
+        es.addEventListener('status', (e) => {
+          try {
+            updateStatusUI(JSON.parse(e.data));
+          } catch {}
+        });
+        es.addEventListener('touch', (e) => {
+          try {
+            renderer.pushFrame(JSON.parse(e.data));
+          } catch {}
+        });
+        es.onerror = () => {
+          if (es.readyState === EventSource.CLOSED) {
+            setTimeout(connectSse, 1500);
+          }
+        };
+      }
+      connectSse();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+# User runtime config (auto-generated on first change)
+config.json
+
+# OS / editor clutter
+.DS_Store
+Thumbs.db
+*.log
+*.zip
+node_modules/
