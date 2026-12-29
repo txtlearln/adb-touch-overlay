@@ -207,6 +207,30 @@ PORT=8766 node server.js
 
 ---
 
+## 可选：双机直播配置（出于安全原因不推荐）
+
+> [!WARNING]
+> **安全警告：** 默认情况下服务端仅绑定至 `127.0.0.1`（本机回环地址），只有同一台电脑上的程序可以访问。控制面板**没有任何身份验证**，且开放了会执行 `adb connect` / `adb disconnect` 的接口。将其绑定到 `0.0.0.0` 会把叠加层和控制面板暴露给局域网内的所有设备。**请仅在受信任的家庭私有局域网中使用——绝对不要在公共、共享或校园 Wi-Fi 下开启。操作前请确保你完全清楚自己在做什么，请将此视为最终警告。**
+
+如果你在一台电脑（**主机 PC**）上运行 `adb-touch-overlay`，并在同一私有局域网的另一台电脑（**推流 PC**）上运行 OBS Studio：
+
+1. 在**主机 PC** 上将服务端绑定到所有网卡接口启动：
+   ```powershell
+   # Windows PowerShell
+   $env:HOST = "0.0.0.0"; node server.js
+   ```
+   ```bash
+   # macOS / Linux
+   HOST=0.0.0.0 node server.js
+   ```
+2. 查看**主机 PC 的局域网 IP 地址**（例如 `192.168.1.10`，Windows 可用 `ipconfig`，macOS/Linux 可用 `ip a` 或 `ifconfig`），若系统防火墙弹窗，请仅在**专用网络**中放行 Node.js。
+3. 在**推流 PC** 的 OBS 中添加浏览器源，URL 填写：
+   ```text
+   http://<主机_PC_IP>:8765/overlay
+   ```
+
+---
+
 ## 开源协议
 
 [MIT](LICENSE)
