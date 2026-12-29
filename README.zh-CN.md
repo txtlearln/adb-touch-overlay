@@ -29,7 +29,7 @@
 
 这个项目源于一个简单的问题：*“ADB 能否实时检测平板的触控输入以及手指当前位置？”*
 
-同时也受到 **TunerGames**（《范式：起源》*Paradigm: Reboot* 开发团队）主办并直播的官方锦标赛 **Champions of Paradigm（COP）** 的启发。在观看[官方赛事直播](https://www.youtube.com/live/qV0_x0YFxs0)时，我注意到选手的 iPad 屏幕上没有任何触控提示，但通过 USB-C 采集出的直播画面上却能清晰看到追踪每根手指位置与移动轨迹的圆圈——正是这一点激发了我在安卓平板与 OBS 上复刻同类体验的想法。
+同时也受到 **TunerGames**（《范式：起源》*Paradigm: Reboot* 开发团队）主办并直播的官方锦标赛 **Champions of Paradigm（COP）** 的启发。在观看[官方赛事直播](https://b23.tv/5ksDsdL)时，我注意到选手的 iPad 屏幕上没有任何触控提示，但通过 USB-C 采集出的直播画面上却能清晰看到追踪每根手指位置与移动轨迹的圆圈——正是这一点激发了我在安卓平板与 OBS 上复刻同类体验的想法。
 
 ---
 
