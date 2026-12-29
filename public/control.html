@@ -278,7 +278,7 @@
   <div class="wrap">
     <header>
       <div>
-        <h1>ADB Touch Overlay <span class="badge" id="versionBadge">v1.1.0</span></h1>
+        <h1>ADB Touch Overlay <span class="badge" id="versionBadge">v1.1.1</span></h1>
         <div class="metrics" id="deviceMeta">Waiting for Android device...</div>
       </div>
       <div class="status-pill">
@@ -626,7 +626,11 @@
         document.getElementById('previewBox').classList.toggle('bright-bg');
       });
       document.getElementById('testTapBtn').addEventListener('click', () => {
-        fetch('/api/test-tap', { method: 'POST' });
+        fetch('/api/test-tap', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: '{}'
+        });
       });
       document.getElementById('copyObsBtn').addEventListener('click', async () => {
         const url = document.getElementById('obsUrl').textContent;
@@ -638,7 +642,11 @@
         } catch {}
       });
       document.getElementById('detectRotBtn').addEventListener('click', async () => {
-        const res = await fetch('/api/detect-orientation', { method: 'POST' });
+        const res = await fetch('/api/detect-orientation', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: '{}'
+        });
         const data = await res.json();
         if (data.config) {
           currentConfig = data.config;
@@ -664,11 +672,19 @@
       });
 
       document.getElementById('disconnectBtn').addEventListener('click', () => {
-        fetch('/api/disconnect', { method: 'POST' });
+        fetch('/api/disconnect', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: '{}'
+        });
       });
 
       document.getElementById('reconnectBtn').addEventListener('click', () => {
-        fetch('/api/reconnect', { method: 'POST' });
+        fetch('/api/reconnect', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: '{}'
+        });
       });
 
       document.getElementById('connectBtn').addEventListener('click', async () => {

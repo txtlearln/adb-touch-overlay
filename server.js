@@ -8,6 +8,7 @@ const { spawn, execFile, execFileSync } = require('child_process');
 const APP_VERSION = require('./package.json').version;
 const PORT = Number(process.env.PORT) || 8765;
 const HOST = process.env.HOST || '127.0.0.1';
+const ALLOW_PUBLIC_ADB = process.env.ALLOW_PUBLIC_ADB === '1';
 const CONFIG_PATH = path.join(__dirname, 'config.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
 
@@ -31,7 +32,7 @@ const DEFAULT_CONFIG = {
   rotation: 90,          // 0, 90, 180, 270 (90/270 for landscape tablets)
   flipX: false,
   flipY: false,
-  delayMs: 50,           // Capture-card sync offset in ms (0-250)
+  delayMs: 50,           // Capture-card sync offset in ms (0-500)
   preset: 'neon-cyan',   // neon-cyan | arcade-pink | rainbow | crisp-white | custom
   color: '#00f5ff',
   fillAlpha: 0.22,
@@ -50,16 +51,220 @@ const DEFAULT_CONFIG = {
   rainbowPerFinger: false
 };
 
+const VALID_ROTATIONS = new Set([0, 90, 180, 270]);
+const VALID_PRESETS = new Set(['neon-cyan', 'arcade-pink', 'rainbow', 'crisp-white', 'custom']);
+const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+
+const CONFIG_SCHEMA = {
+  autoConnect: { type: 'boolean' },
+  rotation: { type: 'enum', values: VALID_ROTATIONS },
+  flipX: { type: 'boolean' },
+  flipY: { type: 'boolean' },
+  delayMs: { type: 'number', min: 0, max: 500, integer: true },
+  preset: { type: 'enum', values: VALID_PRESETS },
+  color: { type: 'color' },
+  fillAlpha: { type: 'number', min: 0, max: 0.8 },
+  radius: { type: 'number', min: 8, max: 120 },
+  strokeWidth: { type: 'number', min: 1, max: 30 },
+  opacity: { type: 'number', min: 0.05, max: 1 },
+  darkOutline: { type: 'boolean' },
+  glow: { type: 'boolean' },
+  tapRipple: { type: 'boolean' },
+  rippleScale: { type: 'number', min: 1.1, max: 4 },
+  rippleDurationMs: { type: 'number', min: 50, max: 1000, integer: true },
+  trailDurationMs: { type: 'number', min: 0, max: 1000, integer: true },
+  trailWidth: { type: 'number', min: 2, max: 60 },
+  showSlotNumber: { type: 'boolean' },
+  showAlignment: { type: 'boolean' },
+  rainbowPerFinger: { type: 'boolean' }
+};
+
+function validateConfigValue(key, val) {
+  const rule = CONFIG_SCHEMA[key];
+  if (!rule) return { ok: false, error: `Unknown config key: ${key}` };
+
+  if (rule.type === 'boolean') {
+    if (typeof val !== 'boolean') {
+      return { ok: false, error: `${key} must be a boolean` };
+    }
+    return { ok: true, value: val };
+  }
+
+  if (rule.type === 'enum') {
+    if (!rule.values.has(val)) {
+      return { ok: false, error: `${key} must be one of: ${Array.from(rule.values).join(', ')}` };
+    }
+    return { ok: true, value: val };
+  }
+
+  if (rule.type === 'color') {
+    if (typeof val !== 'string' || !HEX_COLOR_RE.test(val)) {
+      return { ok: false, error: `${key} must be a 6-digit hex color (e.g. #00f5ff)` };
+    }
+    return { ok: true, value: val.toLowerCase() };
+  }
+
+  if (rule.type === 'number') {
+    if (typeof val !== 'number' || !Number.isFinite(val)) {
+      return { ok: false, error: `${key} must be a finite number` };
+    }
+    if (val < rule.min || val > rule.max) {
+      return { ok: false, error: `${key} must be between ${rule.min} and ${rule.max}` };
+    }
+    return { ok: true, value: rule.integer ? Math.round(val) : val };
+  }
+
+  return { ok: false, error: `Unsupported schema for ${key}` };
+}
+
+function parseStrictIPv4(ip) {
+  if (typeof ip !== 'string') return null;
+  const parts = ip.split('.');
+  if (parts.length !== 4) return null;
+  const nums = [];
+  for (const part of parts) {
+    if (!/^(?:0|[1-9]\d{0,2})$/.test(part)) return null;
+    const n = Number(part);
+    if (n < 0 || n > 255) return null;
+    nums.push(n);
+  }
+  return nums;
+}
+
+function isPrivateOrLocalIPv4(ip) {
+  const o = parseStrictIPv4(ip);
+  if (!o) return false;
+  if (o[0] === 10) return true;                           // 10.0.0.0/8 (RFC 1918)
+  if (o[0] === 172 && o[1] >= 16 && o[1] <= 31) return true; // 172.16.0.0/12 (RFC 1918)
+  if (o[0] === 192 && o[1] === 168) return true;          // 192.168.0.0/16 (RFC 1918)
+  if (o[0] === 127) return true;                          // 127.0.0.0/8 (loopback)
+  if (o[0] === 169 && o[1] === 254) return true;          // 169.254.0.0/16 (link-local)
+  if (o[0] === 100 && o[1] >= 64 && o[1] <= 127) return true; // 100.64.0.0/10 (CGNAT / Tailscale)
+  return false;
+}
+
+function validateAdbAddress(raw) {
+  const target = String(raw || '').trim();
+  if (!target || target.startsWith('-')) {
+    return { ok: false, error: 'Enter a valid IPv4:PORT address (e.g. 192.168.1.50:38181)' };
+  }
+  const idx = target.lastIndexOf(':');
+  if (idx <= 0 || idx === target.length - 1) {
+    return { ok: false, error: 'Enter address as IPv4:PORT (e.g. 192.168.1.50:38181)' };
+  }
+  const ip = target.slice(0, idx);
+  const portStr = target.slice(idx + 1);
+  if (!parseStrictIPv4(ip)) {
+    return { ok: false, error: 'Host must be a valid IPv4 address (e.g. 192.168.1.50)' };
+  }
+  if (!/^[1-9]\d{0,4}$/.test(portStr)) {
+    return { ok: false, error: 'Port must be a number between 1 and 65535' };
+  }
+  const port = Number(portStr);
+  if (port < 1 || port > 65535) {
+    return { ok: false, error: 'Port must be between 1 and 65535' };
+  }
+  if (!ALLOW_PUBLIC_ADB && !isPrivateOrLocalIPv4(ip)) {
+    return { ok: false, error: 'Only private LAN / local IPv4 addresses are allowed for ADB connect' };
+  }
+  return { ok: true, target: `${ip}:${port}` };
+}
+
+function isAllowedHostHeader(hostHeader) {
+  if (typeof hostHeader !== 'string' || !hostHeader.trim()) return false;
+  const raw = hostHeader.trim().toLowerCase();
+
+  let hostname = '';
+  let portStr = '';
+  if (raw.startsWith('[')) {
+    const endBracket = raw.indexOf(']');
+    if (endBracket === -1) return false;
+    hostname = raw.slice(0, endBracket + 1);
+    const rest = raw.slice(endBracket + 1);
+    if (rest) {
+      if (!rest.startsWith(':')) return false;
+      portStr = rest.slice(1);
+    }
+  } else {
+    const parts = raw.split(':');
+    if (parts.length > 2) return false;
+    hostname = parts[0];
+    portStr = parts[1] || '';
+  }
+
+  if (portStr && portStr !== String(PORT)) return false;
+
+  const isLoopbackBind = HOST === '127.0.0.1' || HOST === 'localhost' || HOST === '::1';
+  if (hostname === '127.0.0.1' || hostname === 'localhost' || hostname === '[::1]') {
+    return true;
+  }
+  if (isLoopbackBind) {
+    return false;
+  }
+  if (hostname === HOST.toLowerCase()) {
+    return true;
+  }
+  // In Dual-PC (0.0.0.0) mode, allow private LAN IPv4 literals only (blocks external DNS rebinding)
+  return isPrivateOrLocalIPv4(hostname);
+}
+
+function validatePostCsrf(req) {
+  const ct = String(req.headers['content-type'] || '').toLowerCase().split(';')[0].trim();
+  if (ct !== 'application/json') {
+    return { ok: false, status: 415, error: 'Content-Type must be application/json' };
+  }
+
+  const secFetchSite = String(req.headers['sec-fetch-site'] || '').toLowerCase();
+  if (secFetchSite && secFetchSite !== 'same-origin' && secFetchSite !== 'none') {
+    return { ok: false, status: 403, error: 'Cross-site POST requests are blocked' };
+  }
+
+  const expectedHost = String(req.headers.host || '').trim().toLowerCase();
+  const origin = req.headers.origin;
+  if (origin) {
+    try {
+      const parsed = new URL(origin);
+      if (parsed.protocol !== 'http:' || parsed.host.toLowerCase() !== expectedHost) {
+        return { ok: false, status: 403, error: 'Cross-origin POST requests are blocked' };
+      }
+    } catch {
+      return { ok: false, status: 403, error: 'Invalid Origin header' };
+    }
+  } else if (req.headers.referer) {
+    try {
+      const parsedRef = new URL(req.headers.referer);
+      if (parsedRef.host.toLowerCase() !== expectedHost) {
+        return { ok: false, status: 403, error: 'Cross-origin Referer is blocked' };
+      }
+    } catch {
+      return { ok: false, status: 403, error: 'Invalid Referer header' };
+    }
+  }
+
+  return { ok: true };
+}
+
 function loadConfig() {
+  const cfg = { ...DEFAULT_CONFIG };
   try {
     if (fs.existsSync(CONFIG_PATH)) {
       const raw = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8'));
-      return { ...DEFAULT_CONFIG, ...raw };
+      if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+        for (const [key, val] of Object.entries(raw)) {
+          if (!Object.prototype.hasOwnProperty.call(CONFIG_SCHEMA, key)) continue;
+          const check = validateConfigValue(key, val);
+          if (check.ok) {
+            cfg[key] = check.value;
+          } else {
+            console.warn(`[config] Ignoring invalid saved value for ${key}: ${check.error}`);
+          }
+        }
+      }
     }
   } catch (err) {
     console.warn('[config] Failed to load config.json, using defaults:', err.message);
   }
-  return { ...DEFAULT_CONFIG };
+  return cfg;
 }
 
 function saveConfig(cfg) {
@@ -123,6 +328,7 @@ let adbProc = null;
 let reconnectTimer = null;
 let eventCounter = 0;
 let isShuttingDown = false;
+let adbActionInFlight = false;
 
 setInterval(() => {
   state.eventsPerSec = eventCounter;
@@ -280,7 +486,6 @@ function parseTouchDeviceFromGeteventP(output) {
     const nameMatch = block.match(/name:\s*"([^"]+)"/);
     const name = nameMatch ? nameMatch[1] : devPath;
 
-    // Look for ABS_MT_POSITION_X (0035) and ABS_MT_POSITION_Y (0036)
     const xMatch = block.match(/(?:0035|ABS_MT_POSITION_X)\s*:\s*value\s+-?\d+,\s*min\s+(-?\d+),\s*max\s+(-?\d+)/);
     const yMatch = block.match(/(?:0036|ABS_MT_POSITION_Y)\s*:\s*value\s+-?\d+,\s*min\s+(-?\d+),\s*max\s+(-?\d+)/);
     if (!xMatch || !yMatch) continue;
@@ -659,6 +864,18 @@ async function initAdbForMode(autoConnectMode) {
   }
 }
 
+async function runLockedAdbAction(res, fn) {
+  if (adbActionInFlight) {
+    return sendJson(res, 429, { error: 'An ADB operation is already in progress. Please wait a moment.' });
+  }
+  adbActionInFlight = true;
+  try {
+    return await fn();
+  } finally {
+    adbActionInFlight = false;
+  }
+}
+
 function runTestPattern() {
   const start = Date.now();
   const idA = 9001;
@@ -721,7 +938,11 @@ function readJsonBody(req) {
     req.on('end', () => {
       if (!data) return resolve({});
       try {
-        resolve(JSON.parse(data));
+        const parsed = JSON.parse(data);
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          return reject(new Error('JSON body must be an object'));
+        }
+        resolve(parsed);
       } catch {
         reject(new Error('Invalid JSON'));
       }
@@ -730,9 +951,15 @@ function readJsonBody(req) {
   });
 }
 
+const SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer'
+};
+
 function sendJson(res, statusCode, obj) {
   const body = JSON.stringify(obj);
   res.writeHead(statusCode, {
+    ...SECURITY_HEADERS,
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store'
   });
@@ -742,11 +969,12 @@ function sendJson(res, statusCode, obj) {
 function serveFile(res, filePath, contentType) {
   fs.readFile(filePath, (err, content) => {
     if (err) {
-      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.writeHead(404, { ...SECURITY_HEADERS, 'Content-Type': 'text/plain; charset=utf-8' });
       res.end('Not found');
       return;
     }
     res.writeHead(200, {
+      ...SECURITY_HEADERS,
       'Content-Type': contentType,
       'Cache-Control': 'no-store'
     });
@@ -755,8 +983,21 @@ function serveFile(res, filePath, contentType) {
 }
 
 const server = http.createServer(async (req, res) => {
+  // 1. DNS Rebinding protection: strictly verify Host header on every request
+  if (!isAllowedHostHeader(req.headers.host)) {
+    return sendJson(res, 403, { error: 'Forbidden: invalid Host header' });
+  }
+
   const url = new URL(req.url, `http://${HOST}:${PORT}`);
   const pathname = url.pathname;
+
+  // 2. CSRF protection on all state-changing POST /api/* endpoints
+  if (req.method === 'POST' && pathname.startsWith('/api/')) {
+    const csrf = validatePostCsrf(req);
+    if (!csrf.ok) {
+      return sendJson(res, csrf.status, { error: csrf.error });
+    }
+  }
 
   if (req.method === 'GET' && (pathname === '/' || pathname === '/control')) {
     return serveFile(res, path.join(PUBLIC_DIR, 'control.html'), 'text/html; charset=utf-8');
@@ -773,6 +1014,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && pathname === '/events') {
     if (req.socket) req.socket.setNoDelay(true);
     res.writeHead(200, {
+      ...SECURITY_HEADERS,
       'Content-Type': 'text/event-stream; charset=utf-8',
       'Cache-Control': 'no-cache, no-transform',
       'Connection': 'keep-alive',
@@ -805,14 +1047,24 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === 'POST' && pathname === '/api/select-device') {
-    try {
-      const { serial } = await readJsonBody(req);
-      state.preferredSerial = serial ? String(serial).trim() : null;
-      await startAdbTouchStream();
-      return sendJson(res, 200, { ok: true, preferredSerial: state.preferredSerial });
-    } catch (err) {
-      return sendJson(res, 400, { error: err.message });
-    }
+    return runLockedAdbAction(res, async () => {
+      try {
+        const { serial } = await readJsonBody(req);
+        const targetSerial = String(serial || '').trim();
+        if (!targetSerial || targetSerial.startsWith('-') || !/^[a-zA-Z0-9._:-]{1,128}$/.test(targetSerial)) {
+          return sendJson(res, 400, { error: 'Invalid ADB device serial' });
+        }
+        const devices = await listAdbDevices();
+        if (!devices.some((d) => d.serial === targetSerial)) {
+          return sendJson(res, 404, { error: 'Requested device is not currently attached' });
+        }
+        state.preferredSerial = targetSerial;
+        await startAdbTouchStream();
+        return sendJson(res, 200, { ok: true, preferredSerial: state.preferredSerial });
+      } catch (err) {
+        return sendJson(res, 400, { error: err.message });
+      }
+    });
   }
 
   if (req.method === 'GET' && pathname === '/api/config') {
@@ -824,17 +1076,29 @@ const server = http.createServer(async (req, res) => {
       const patch = await readJsonBody(req);
       const prevAutoConnect = Boolean(config.autoConnect);
       const next = { ...config };
+
       for (const [key, val] of Object.entries(patch)) {
-        if (Object.prototype.hasOwnProperty.call(DEFAULT_CONFIG, key)) {
-          next[key] = val;
+        const check = validateConfigValue(key, val);
+        if (!check.ok) {
+          return sendJson(res, 400, { error: check.error });
         }
+        next[key] = check.value;
       }
+
+      const modeChanged = Boolean(next.autoConnect) !== prevAutoConnect;
+      if (modeChanged && adbActionInFlight) {
+        return sendJson(res, 429, { error: 'An ADB operation is already in progress. Please wait a moment.' });
+      }
+
       config = next;
       saveConfig(config);
       broadcast('config', config);
 
-      if (Boolean(config.autoConnect) !== prevAutoConnect) {
-        initAdbForMode(Boolean(config.autoConnect));
+      if (modeChanged) {
+        adbActionInFlight = true;
+        initAdbForMode(Boolean(config.autoConnect)).finally(() => {
+          adbActionInFlight = false;
+        });
       }
       return sendJson(res, 200, config);
     } catch (err) {
@@ -843,39 +1107,45 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === 'POST' && pathname === '/api/reconnect') {
-    await ensureAdbDaemonRunning().catch(() => {});
-    startAdbTouchStream();
-    return sendJson(res, 200, { ok: true });
+    return runLockedAdbAction(res, async () => {
+      await ensureAdbDaemonRunning().catch(() => {});
+      await startAdbTouchStream();
+      return sendJson(res, 200, { ok: true });
+    });
   }
 
   if (req.method === 'POST' && pathname === '/api/disconnect') {
-    try {
-      state.paused = true;
-      await stopAdbDaemonCompletely();
-      state.statusText = 'ADB stopped (disconnected)';
-      state.lastError = null;
-      broadcast('status', getPublicStatus());
-      return sendJson(res, 200, { ok: true, output: 'Disconnected and stopped ADB server' });
-    } catch (err) {
-      return sendJson(res, 500, { error: err.message });
-    }
+    return runLockedAdbAction(res, async () => {
+      try {
+        state.paused = true;
+        await stopAdbDaemonCompletely();
+        state.statusText = 'ADB stopped (disconnected)';
+        state.lastError = null;
+        broadcast('status', getPublicStatus());
+        return sendJson(res, 200, { ok: true, output: 'Disconnected and stopped ADB server' });
+      } catch (err) {
+        return sendJson(res, 500, { error: err.message });
+      }
+    });
   }
 
   if (req.method === 'POST' && pathname === '/api/connect') {
-    try {
-      const { address } = await readJsonBody(req);
-      const target = String(address || '').trim();
-      if (!target || !/^[a-zA-Z0-9._-]+:\d{1,5}$/.test(target)) {
-        return sendJson(res, 400, { error: 'Enter address as IP:PORT (e.g. 192.168.1.50:38181)' });
+    return runLockedAdbAction(res, async () => {
+      try {
+        const { address } = await readJsonBody(req);
+        const check = validateAdbAddress(address);
+        if (!check.ok) {
+          return sendJson(res, 400, { error: check.error });
+        }
+        await ensureAdbDaemonRunning();
+        const out = await runAdb(['connect', check.target], 8000);
+        state.preferredSerial = check.target;
+        await startAdbTouchStream();
+        return sendJson(res, 200, { ok: true, output: out.trim() });
+      } catch (err) {
+        return sendJson(res, 500, { error: err.message });
       }
-      await ensureAdbDaemonRunning();
-      const out = await runAdb(['connect', target], 8000);
-      state.preferredSerial = target;
-      await startAdbTouchStream();
-      return sendJson(res, 200, { ok: true, output: out.trim() });
-    } catch (err) {
-      return sendJson(res, 500, { error: err.message });
-    }
+    });
   }
 
   if (req.method === 'POST' && pathname === '/api/detect-orientation') {
@@ -898,7 +1168,7 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, { ok: true });
   }
 
-  res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+  res.writeHead(404, { ...SECURITY_HEADERS, 'Content-Type': 'text/plain; charset=utf-8' });
   res.end('Not found');
 });
 
