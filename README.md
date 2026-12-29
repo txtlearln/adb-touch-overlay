@@ -208,7 +208,7 @@ PORT=8766 node server.js
 
 ---
 
-## Optional: Dual-PC Stream Setup (Not recommended due to security reason)
+## Optional: Dual-PC Stream Setup (Not recommended due to security reasons)
 
 > [!WARNING]
 > **Security notice:** By default, the server binds to `127.0.0.1` (localhost only) so only apps on the same PC can reach it. The Control Panel has **no authentication** and exposes endpoints that run `adb connect` / `adb disconnect`. Binding to `0.0.0.0` exposes both the overlay and Control Panel to every device on your network. **Only do this on a trusted private home LAN—never on public, shared, or university Wi-Fi. Make sure you know what you are doing before proceeding—consider this your final warning.**
