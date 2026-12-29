@@ -56,7 +56,7 @@ Touch:  Android Tablet ──(Wireless ADB)──▶ Node.js Bridge ──(SSE)�
 - **100% Clean Tablet Screen:** Touch visuals render exclusively on your PC inside OBS—nothing is drawn on your tablet.
 - **Full 10-Finger Multi-Touch:** Parses Linux Multi-Touch Protocol Type B (`ABS_MT_SLOT`, `ABS_MT_TRACKING_ID`, `ABS_MT_POSITION_X/Y`) via `adb exec-out getevent`.
 - **Auto-Detection:** Automatically finds your tablet's touchscreen `/dev/input/eventX` node and exact digitizer coordinate bounds (no hardcoded device paths or pixel math).
-- **Capture-Card Sync Delay (`0–250 ms`):** Built-in frame delay buffer with `±1 ms` and `±10 ms` fine-tuning so taps land on the exact frame notes hit the judgment line.
+- **Capture-Card Sync Delay (`0–500 ms`):** Built-in frame delay buffer with `±1 ms` and `±10 ms` fine-tuning so taps land on the exact frame notes hit the judgment line.
 - **High-Contrast Rhythm Visuals:**
   - Bold rings with optional **high-contrast dark outlines** so touches stay readable over both bright flashes and dark backgrounds.
   - **Tap ripple bursts**, **smooth tapered slide/flick trails**, **neon glow**, **rainbow color-per-finger**, and optional **finger slot numbers**.
