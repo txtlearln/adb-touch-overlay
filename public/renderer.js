@@ -1,7 +1,7 @@
 (function (global) {
   'use strict';
 
-  const RAINBOW_COLORS = [
+  const DEFAULT_RAINBOW_COLORS = [
     '#00f5ff', // 0 Cyan
     '#ff2e93', // 1 Hot Pink
     '#ffe600', // 2 Yellow
@@ -45,6 +45,59 @@
     return { x: rx, y: ry };
   }
 
+  function traceStarPath(ctx, cx, cy, points, outerR, innerR, startAngle) {
+    const step = Math.PI / points;
+    ctx.beginPath();
+    for (let i = 0; i < points * 2; i++) {
+      const r = i % 2 === 0 ? outerR : innerR;
+      const angle = startAngle + i * step;
+      const px = cx + Math.cos(angle) * r;
+      const py = cy + Math.sin(angle) * r;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+  }
+
+  function traceShapePath(ctx, shape, cx, cy, r) {
+    if (shape === 'square') {
+      const half = r * 0.9;
+      ctx.beginPath();
+      ctx.rect(cx - half, cy - half, half * 2, half * 2);
+      return;
+    }
+    if (shape === 'triangle') {
+      const triR = r * 1.18;
+      // Optical vertical centering slightly shifts centroid so it feels balanced on the finger
+      const offsetY = triR * 0.14;
+      ctx.beginPath();
+      for (let i = 0; i < 3; i++) {
+        const angle = -Math.PI / 2 + (i * Math.PI * 2) / 3;
+        const px = cx + Math.cos(angle) * triR;
+        const py = cy + offsetY + Math.sin(angle) * triR;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      return;
+    }
+    if (shape === 'star5') {
+      traceStarPath(ctx, cx, cy, 5, r * 1.2, r * 0.52, -Math.PI / 2);
+      return;
+    }
+    if (shape === 'star4-plus') {
+      traceStarPath(ctx, cx, cy, 4, r * 1.25, r * 0.42, -Math.PI / 2);
+      return;
+    }
+    if (shape === 'star4-x') {
+      traceStarPath(ctx, cx, cy, 4, r * 1.25, r * 0.42, -Math.PI / 4);
+      return;
+    }
+    // Default: circle (also used for image ripple fallback)
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  }
+
   function createTouchRenderer(canvas, options = {}) {
     const ctx = canvas.getContext('2d', { alpha: true });
     let config = {
@@ -52,6 +105,8 @@
       flipX: false,
       flipY: false,
       delayMs: 50,
+      shape: 'circle',
+      customImage: '',
       color: '#00f5ff',
       fillAlpha: 0.22,
       radius: 34,
@@ -64,10 +119,16 @@
       rippleDurationMs: 260,
       trailDurationMs: 160,
       trailWidth: 16,
+      showCenterDot: true,
       showSlotNumber: false,
       showAlignment: false,
-      rainbowPerFinger: false
+      rainbowPerFinger: false,
+      rainbowColors: DEFAULT_RAINBOW_COLORS.slice()
     };
+
+    let cachedImageSrc = '';
+    let cachedImage = null;
+    let cachedImageReady = false;
 
     const queue = [];
     let activeTouches = [];
@@ -77,6 +138,31 @@
     let width = 1920;
     let height = 1200;
     let dpr = 1;
+
+    function syncCustomImage(src) {
+      const nextSrc = typeof src === 'string' ? src : '';
+      if (nextSrc === cachedImageSrc) return;
+      cachedImageSrc = nextSrc;
+      cachedImageReady = false;
+      if (!nextSrc) {
+        cachedImage = null;
+        return;
+      }
+      const img = new Image();
+      img.onload = () => {
+        if (cachedImageSrc === nextSrc) {
+          cachedImage = img;
+          cachedImageReady = true;
+        }
+      };
+      img.onerror = () => {
+        if (cachedImageSrc === nextSrc) {
+          cachedImage = null;
+          cachedImageReady = false;
+        }
+      };
+      img.src = nextSrc;
+    }
 
     function resize() {
       const rect = canvas.getBoundingClientRect();
@@ -94,13 +180,17 @@
 
     function colorForSlot(slot) {
       if (config.rainbowPerFinger) {
-        return RAINBOW_COLORS[((slot % RAINBOW_COLORS.length) + RAINBOW_COLORS.length) % RAINBOW_COLORS.length];
+        const palette = Array.isArray(config.rainbowColors) && config.rainbowColors.length === 10
+          ? config.rainbowColors
+          : DEFAULT_RAINBOW_COLORS;
+        return palette[((slot % palette.length) + palette.length) % palette.length];
       }
       return config.color || '#00f5ff';
     }
 
     function setConfig(next) {
       config = { ...config, ...next };
+      syncCustomImage(config.customImage);
     }
 
     function pushFrame(frame) {
@@ -212,11 +302,14 @@
       const strokeW = Math.max(1.5, (Number(config.strokeWidth) || 5) * scale);
       const trailDur = Math.max(0, Number(config.trailDurationMs) || 0);
       const trailW = Math.max(2, (Number(config.trailWidth) || 16) * scale);
+      const shape = config.shape || 'circle';
+      const rippleShape = shape === 'image' ? 'circle' : shape;
 
       if (config.showAlignment) {
         drawAlignmentOverlay(scale);
       }
 
+      // 1. Trails
       if (trailDur > 0 && trails.size > 0) {
         ctx.save();
         ctx.lineCap = 'round';
@@ -265,6 +358,7 @@
         trails.clear();
       }
 
+      // 2. Tap ripples (matching active shape!)
       const rippleDur = Math.max(60, Number(config.rippleDurationMs) || 260);
       const rippleScale = Math.max(1.2, Number(config.rippleScale) || 2.1);
       for (let i = ripples.length - 1; i >= 0; i--) {
@@ -281,54 +375,74 @@
         const cy = rp.y * height;
 
         ctx.save();
+        ctx.lineJoin = 'round';
         if (config.darkOutline) {
           ctx.strokeStyle = `rgba(0, 0, 0, ${(0.65 * a).toFixed(3)})`;
           ctx.lineWidth = strokeW * (1.5 - 0.6 * progress) + 2 * scale;
-          ctx.beginPath();
-          ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          traceShapePath(ctx, rippleShape, cx, cy, r);
           ctx.stroke();
         }
         ctx.strokeStyle = hexToRgba(rp.color, 0.9 * a);
         ctx.lineWidth = Math.max(1, strokeW * (1.2 - 0.7 * progress));
-        ctx.beginPath();
-        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        traceShapePath(ctx, rippleShape, cx, cy, r);
         ctx.stroke();
         ctx.restore();
       }
 
+      // 3. Active touches
       for (const t of activeTouches) {
         const cx = t.x * width;
         const cy = t.y * height;
 
         ctx.save();
+        ctx.lineJoin = 'round';
 
-        const fillA = Math.min(0.8, Math.max(0, Number(config.fillAlpha) || 0.22)) * opacity;
-        if (fillA > 0) {
-          ctx.fillStyle = hexToRgba(t.color, fillA);
-          ctx.beginPath();
-          ctx.arc(cx, cy, baseRadius, 0, Math.PI * 2);
-          ctx.fill();
-        }
+        if (shape === 'image' && cachedImageReady && cachedImage) {
+          const box = baseRadius * 2.15;
+          ctx.globalAlpha = opacity;
+          if (config.glow) {
+            ctx.shadowColor = t.color;
+            ctx.shadowBlur = Math.max(8, 18 * scale);
+          } else if (config.darkOutline) {
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
+            ctx.shadowBlur = Math.max(4, 10 * scale);
+          }
+          // Drawn into a 1:1 square bounding box (non-square images will stretch comically as noted in UI!)
+          ctx.drawImage(cachedImage, cx - box / 2, cy - box / 2, box, box);
+          ctx.globalAlpha = 1;
+          ctx.shadowBlur = 0;
+        } else {
+          // Vector shape (or fallback if 'image' chosen with no uploaded image yet)
+          const fillA = Math.min(0.8, Math.max(0, Number(config.fillAlpha) || 0.22)) * opacity;
+          if (fillA > 0) {
+            ctx.fillStyle = hexToRgba(t.color, fillA);
+            traceShapePath(ctx, shape, cx, cy, baseRadius);
+            ctx.fill();
+          }
 
-        if (config.darkOutline) {
-          ctx.strokeStyle = `rgba(0, 0, 0, ${(0.88 * opacity).toFixed(3)})`;
-          ctx.lineWidth = strokeW + Math.max(3, 5.5 * scale);
-          ctx.beginPath();
-          ctx.arc(cx, cy, baseRadius, 0, Math.PI * 2);
+          if (config.darkOutline) {
+            ctx.strokeStyle = `rgba(0, 0, 0, ${(0.88 * opacity).toFixed(3)})`;
+            ctx.lineWidth = strokeW + Math.max(3, 5.5 * scale);
+            traceShapePath(ctx, shape, cx, cy, baseRadius);
+            ctx.stroke();
+          }
+
+          if (config.glow) {
+            ctx.shadowColor = t.color;
+            ctx.shadowBlur = Math.max(8, 18 * scale);
+          }
+          ctx.strokeStyle = hexToRgba(t.color, opacity);
+          ctx.lineWidth = strokeW;
+          if (shape === 'image') {
+            ctx.setLineDash([8 * scale, 6 * scale]);
+          }
+          traceShapePath(ctx, shape, cx, cy, baseRadius);
           ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.shadowBlur = 0;
         }
 
-        if (config.glow) {
-          ctx.shadowColor = t.color;
-          ctx.shadowBlur = Math.max(8, 18 * scale);
-        }
-        ctx.strokeStyle = hexToRgba(t.color, opacity);
-        ctx.lineWidth = strokeW;
-        ctx.beginPath();
-        ctx.arc(cx, cy, baseRadius, 0, Math.PI * 2);
-        ctx.stroke();
-
-        ctx.shadowBlur = 0;
+        // Center indicator: Finger # takes priority, otherwise optional Center Dot
         if (config.showSlotNumber) {
           const fontSize = Math.max(11, Math.round(baseRadius * 0.75));
           ctx.font = `800 ${fontSize}px system-ui, -apple-system, sans-serif`;
@@ -341,7 +455,7 @@
           }
           ctx.fillStyle = `rgba(255, 255, 255, ${opacity})`;
           ctx.fillText(String(t.slot + 1), cx, cy + 1);
-        } else {
+        } else if (config.showCenterDot !== false) {
           const dotR = Math.max(2.5, baseRadius * 0.19);
           if (config.darkOutline) {
             ctx.fillStyle = `rgba(0, 0, 0, ${(0.85 * opacity).toFixed(3)})`;
@@ -372,5 +486,6 @@
     };
   }
 
+  global.DEFAULT_RAINBOW_COLORS = DEFAULT_RAINBOW_COLORS;
   global.createTouchRenderer = createTouchRenderer;
 })(window);

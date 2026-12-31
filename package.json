@@ -1,6 +1,6 @@
 {
   "name": "adb-touch-overlay",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "description": "Zero-dependency wireless ADB multi-touch overlay for OBS Studio — keep your Android tablet screen clean during rhythm game sessions while showing capture-card-synced touch visuals on stream.",
   "main": "server.js",
   "scripts": {

@@ -26,14 +26,14 @@
       line-height: 1.45;
     }
     .wrap {
-      max-width: 1180px;
+      max-width: 1200px;
       margin: 0 auto;
       padding: 20px;
       display: grid;
-      grid-template-columns: 1.15fr 1fr;
+      grid-template-columns: 1.12fr 1fr;
       gap: 18px;
     }
-    @media (max-width: 900px) {
+    @media (max-width: 920px) {
       .wrap { grid-template-columns: 1fr; }
     }
     header {
@@ -96,7 +96,7 @@
     }
     .card h2 {
       margin: 0;
-      font-size: 0.95rem;
+      font-size: 0.92rem;
       text-transform: uppercase;
       letter-spacing: 0.8px;
       color: var(--muted);
@@ -149,6 +149,7 @@
     .control-label {
       display: flex;
       justify-content: space-between;
+      align-items: center;
       font-size: 0.86rem;
     }
     .val {
@@ -167,9 +168,9 @@
       color: var(--text);
       padding: 8px 10px;
       border-radius: 8px;
-      font-size: 0.88rem;
+      font-size: 0.86rem;
       flex: 1;
-      min-width: 150px;
+      min-width: 130px;
     }
     input[type="color"] {
       width: 44px;
@@ -183,20 +184,25 @@
     .btn-row {
       display: flex;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: 7px;
     }
     button {
       background: var(--panel-2);
       color: var(--text);
       border: 1px solid var(--border);
       border-radius: 8px;
-      padding: 7px 12px;
-      font-size: 0.84rem;
+      padding: 7px 11px;
+      font-size: 0.82rem;
       cursor: pointer;
       transition: border-color 0.15s, background 0.15s;
     }
     button:hover {
       border-color: var(--accent);
+    }
+    button:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+      border-color: var(--border);
     }
     button.active {
       background: rgba(0, 245, 255, 0.15);
@@ -221,11 +227,15 @@
       background: rgba(255, 92, 119, 0.14);
       border-color: var(--err);
     }
+    button.sm {
+      padding: 5px 9px;
+      font-size: 0.78rem;
+    }
     .checks {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 8px 14px;
-      font-size: 0.86rem;
+      font-size: 0.85rem;
     }
     label.check {
       display: flex;
@@ -250,17 +260,115 @@
       justify-content: space-between;
       gap: 10px;
       font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-      font-size: 0.86rem;
+      font-size: 0.85rem;
       color: var(--accent);
     }
+    .sub-box {
+      background: #10151f;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .img-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .img-thumb {
+      width: 48px;
+      height: 48px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background:
+        linear-gradient(45deg, #222a3a 25%, transparent 25%),
+        linear-gradient(-45deg, #222a3a 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #222a3a 75%),
+        linear-gradient(-45deg, transparent 75%, #222a3a 75%);
+      background-size: 12px 12px;
+      background-position: 0 0, 0 6px, 6px -6px, -6px 0;
+      background-color: #141a24;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      flex-shrink: 0;
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+    .img-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: fill;
+    }
+    .rainbow-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+    }
+    .rainbow-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+    .rainbow-item input[type="color"] {
+      width: 100%;
+      height: 28px;
+    }
+    .slot-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .slot-card {
+      background: #10151f;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .slot-top {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .slot-tag {
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--accent);
+      background: rgba(0, 245, 255, 0.1);
+      border: 1px solid rgba(0, 245, 255, 0.25);
+      border-radius: 6px;
+      padding: 3px 7px;
+      white-space: nowrap;
+    }
+    .slot-meta {
+      font-size: 0.75rem;
+      color: var(--muted);
+      white-space: nowrap;
+    }
     .hint {
-      font-size: 0.8rem;
+      font-size: 0.79rem;
       color: var(--muted);
       margin: 0;
     }
     .err-msg {
       font-size: 0.8rem;
       color: var(--err);
+      margin: 0;
+      display: none;
+    }
+    .ok-msg {
+      font-size: 0.8rem;
+      color: var(--ok);
       margin: 0;
       display: none;
     }
@@ -272,13 +380,14 @@
       color: var(--muted);
     }
     .metrics b { color: var(--text); }
+    .hidden { display: none !important; }
   </style>
 </head>
 <body>
   <div class="wrap">
     <header>
       <div>
-        <h1>ADB Touch Overlay <span class="badge" id="versionBadge">v1.1.1</span></h1>
+        <h1>ADB Touch Overlay <span class="badge" id="versionBadge">v1.2.0</span></h1>
         <div class="metrics" id="deviceMeta">Waiting for Android device...</div>
       </div>
       <div class="status-pill">
@@ -287,7 +396,7 @@
       </div>
     </header>
 
-    <!-- LEFT COLUMN: Live Preview + OBS Setup + ADB Connection -->
+    <!-- LEFT COLUMN: Live Preview + OBS Setup + ADB Connection + Custom Preset Slots -->
     <div style="display:flex; flex-direction:column; gap:18px;">
       <section class="card">
         <div class="row">
@@ -307,6 +416,17 @@
             Show Alignment Grid in OBS
           </label>
         </div>
+      </section>
+
+      <section class="card">
+        <div class="row">
+          <h2>Saved Preset Slots (3)</h2>
+          <span class="hint">Visual styles only (keeps your sync &amp; rotation)</span>
+        </div>
+        <div class="slot-list" id="presetSlotList"></div>
+        <p class="err-msg" id="presetErr"></p>
+        <p class="ok-msg" id="presetOk"></p>
+        <input type="file" id="presetImportInput" accept=".json,application/json" class="hidden" />
       </section>
 
       <section class="card">
@@ -364,13 +484,13 @@
             <button data-delay-delta="1">+1 ms</button>
             <button data-delay-delta="10">+10 ms</button>
           </div>
-          <p class="hint">Wireless ADB touch usually arrives earlier than capture-card video. Increase delay until touch rings match the exact frame notes hit the judgment line.</p>
+          <p class="hint">Wireless ADB touch usually arrives earlier than capture-card video. Increase delay until touch markers match the exact frame notes hit the judgment line.</p>
         </div>
 
         <div class="control-group">
           <div class="control-label">
             <span>Screen Rotation</span>
-            <button id="detectRotBtn" style="padding:3px 9px; font-size:0.78rem;">Auto-Detect</button>
+            <button id="detectRotBtn" class="sm">Auto-Detect</button>
           </div>
           <div class="btn-row" id="rotButtons">
             <button data-rot="0">0° Portrait</button>
@@ -388,25 +508,65 @@
       <section class="card">
         <h2>Rhythm-Game Visual Style</h2>
 
-        <div class="btn-row" id="presetButtons">
-          <button data-preset="neon-cyan">Neon Cyan</button>
-          <button data-preset="arcade-pink">Arcade Pink</button>
-          <button data-preset="rainbow">Rainbow Multi-Finger</button>
-          <button data-preset="crisp-white">Crisp White</button>
-        </div>
-
-        <div class="row">
-          <label style="font-size:0.86rem;">Ring Color</label>
-          <input type="color" id="color" value="#00f5ff" />
+        <div class="control-group">
+          <div class="control-label"><span>Quick Presets</span></div>
+          <div class="btn-row" id="presetButtons">
+            <button data-preset="neon-cyan">Neon Cyan</button>
+            <button data-preset="arcade-pink">Arcade Pink</button>
+            <button data-preset="rainbow">Rainbow Multi-Finger</button>
+            <button data-preset="crisp-white">Crisp White</button>
+          </div>
         </div>
 
         <div class="control-group">
-          <div class="control-label"><span>Ring Size</span><span class="val"><span id="radiusVal">34</span> px</span></div>
+          <div class="control-label"><span>Touch Shape</span></div>
+          <div class="btn-row" id="shapeButtons">
+            <button data-shape="circle">● Circle</button>
+            <button data-shape="square">■ Square</button>
+            <button data-shape="triangle">▲ Triangle</button>
+            <button data-shape="star5">★ 5-Star</button>
+            <button data-shape="star4-plus">✦ 4-Star (+)</button>
+            <button data-shape="star4-x">✧ 4-Star (×)</button>
+            <button data-shape="image">🖼 Custom Image</button>
+          </div>
+        </div>
+
+        <div class="sub-box hidden" id="customImageBox">
+          <div class="img-row">
+            <div class="img-thumb" id="customImageThumb">None</div>
+            <div class="btn-row">
+              <button id="uploadImageBtn" class="primary sm">Upload Image</button>
+              <button id="clearImageBtn" class="danger sm">Clear</button>
+            </div>
+            <input type="file" id="imageFileInput" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" class="hidden" />
+          </div>
+          <p class="hint">
+            Supports <b>JPG, JPEG, PNG</b> (transparent or opaque), and <b>WebP</b>.
+            A <b>1:1 square</b> image is recommended—any aspect ratio will work, though non-square images will stretch to 1:1 and might look comically weird!
+          </p>
+          <p class="err-msg" id="imageErr"></p>
+        </div>
+
+        <div class="row">
+          <label style="font-size:0.86rem;">Primary Color</label>
+          <input type="color" id="color" value="#00f5ff" />
+        </div>
+
+        <div class="sub-box hidden" id="rainbowEditorBox">
+          <div class="row">
+            <span style="font-size:0.82rem; font-weight:600;">Custom Color per Finger (1–10)</span>
+            <button id="resetRainbowBtn" class="sm">Reset Rainbow</button>
+          </div>
+          <div class="rainbow-grid" id="rainbowGrid"></div>
+        </div>
+
+        <div class="control-group">
+          <div class="control-label"><span>Shape Size</span><span class="val"><span id="radiusVal">34</span> px</span></div>
           <input type="range" id="radius" min="14" max="90" step="1" value="34" />
         </div>
 
         <div class="control-group">
-          <div class="control-label"><span>Ring Thickness</span><span class="val"><span id="strokeVal">5</span> px</span></div>
+          <div class="control-label"><span>Outline Thickness</span><span class="val"><span id="strokeVal">5</span> px</span></div>
           <input type="range" id="strokeWidth" min="2" max="14" step="1" value="5" />
         </div>
 
@@ -424,6 +584,7 @@
           <label class="check"><input type="checkbox" id="darkOutline" /> High-Contrast Dark Outline</label>
           <label class="check"><input type="checkbox" id="glow" /> Neon Glow</label>
           <label class="check"><input type="checkbox" id="tapRipple" /> Tap Ripple Burst</label>
+          <label class="check"><input type="checkbox" id="showCenterDot" /> Show Center Dot</label>
           <label class="check"><input type="checkbox" id="rainbowPerFinger" /> Color per Finger</label>
           <label class="check"><input type="checkbox" id="showSlotNumber" /> Show Finger #</label>
         </div>
@@ -434,6 +595,11 @@
   <script src="/renderer.js"></script>
   <script>
     (function () {
+      const DEFAULT_RAINBOW = (window.DEFAULT_RAINBOW_COLORS || [
+        '#00f5ff', '#ff2e93', '#ffe600', '#39ff14', '#ff7b00',
+        '#b967ff', '#00ffa2', '#ff3b3b', '#4da6ff', '#ff66d9'
+      ]).slice();
+
       const PRESETS = {
         'neon-cyan': {
           preset: 'neon-cyan', color: '#00f5ff', rainbowPerFinger: false,
@@ -453,27 +619,261 @@
         }
       };
 
+      const SHAPE_LABELS = {
+        circle: 'Circle',
+        square: 'Square',
+        triangle: 'Triangle',
+        star5: '5-Star',
+        'star4-plus': '4-Star (+)',
+        'star4-x': '4-Star (×)',
+        image: 'Image'
+      };
+
       const canvas = document.getElementById('previewCanvas');
       const renderer = window.createTouchRenderer(canvas);
       const deviceSelect = document.getElementById('deviceSelect');
-      let currentConfig = {};
+      let currentConfig = { rainbowColors: DEFAULT_RAINBOW.slice() };
+      let currentSlots = [null, null, null];
+      let pendingImportSlot = 0;
       let saveTimer = null;
+      let pendingPatch = {};
       let lastDevicesKey = '';
 
       document.getElementById('obsUrl').textContent = `${window.location.origin}/overlay`;
 
-      function postConfig(patch) {
+      function apiPost(url, payload = {}) {
+        return fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+      }
+
+      function postConfig(patch, immediate = false) {
         currentConfig = { ...currentConfig, ...patch };
         renderer.setConfig(currentConfig);
         syncControlsFromConfig(currentConfig);
+        pendingPatch = { ...pendingPatch, ...patch };
+
+        const flush = () => {
+          const toSend = pendingPatch;
+          pendingPatch = {};
+          return apiPost('/api/config', toSend).catch(() => {});
+        };
+
         clearTimeout(saveTimer);
-        saveTimer = setTimeout(() => {
-          fetch('/api/config', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(patch)
-          }).catch(() => {});
-        }, 30);
+        if (immediate) {
+          return flush();
+        }
+        saveTimer = setTimeout(flush, 35);
+      }
+
+      // Build 10 rainbow color pickers
+      const rainbowGrid = document.getElementById('rainbowGrid');
+      const rainbowInputs = [];
+      for (let i = 0; i < 10; i++) {
+        const item = document.createElement('label');
+        item.className = 'rainbow-item';
+        const span = document.createElement('span');
+        span.textContent = `F${i + 1}`;
+        const input = document.createElement('input');
+        input.type = 'color';
+        input.value = DEFAULT_RAINBOW[i];
+        input.addEventListener('input', (e) => {
+          const arr = Array.isArray(currentConfig.rainbowColors) && currentConfig.rainbowColors.length === 10
+            ? currentConfig.rainbowColors.slice()
+            : DEFAULT_RAINBOW.slice();
+          arr[i] = e.target.value;
+          postConfig({ rainbowColors: arr, preset: 'custom' });
+        });
+        item.appendChild(span);
+        item.appendChild(input);
+        rainbowGrid.appendChild(item);
+        rainbowInputs.push(input);
+      }
+
+      document.getElementById('resetRainbowBtn').addEventListener('click', () => {
+        postConfig({ rainbowColors: DEFAULT_RAINBOW.slice() }, true);
+      });
+
+      function showPresetMsg(type, text) {
+        const errEl = document.getElementById('presetErr');
+        const okEl = document.getElementById('presetOk');
+        errEl.style.display = 'none';
+        okEl.style.display = 'none';
+        if (!text) return;
+        const el = type === 'err' ? errEl : okEl;
+        el.textContent = text;
+        el.style.display = 'block';
+        if (type === 'ok') {
+          setTimeout(() => { if (okEl.textContent === text) okEl.style.display = 'none'; }, 2400);
+        }
+      }
+
+      function renderPresetSlots(slots) {
+        currentSlots = Array.isArray(slots) ? slots : [null, null, null];
+        const container = document.getElementById('presetSlotList');
+        container.innerHTML = '';
+
+        for (let i = 0; i < 3; i++) {
+          const entry = currentSlots[i];
+          const card = document.createElement('div');
+          card.className = 'slot-card';
+
+          const top = document.createElement('div');
+          top.className = 'slot-top';
+
+          const tag = document.createElement('span');
+          tag.className = 'slot-tag';
+          tag.textContent = `Slot ${i + 1}`;
+
+          const nameInput = document.createElement('input');
+          nameInput.type = 'text';
+          nameInput.maxLength = 40;
+          nameInput.placeholder = `Slot ${i + 1} name`;
+          nameInput.value = entry ? entry.name : `Slot ${i + 1}`;
+
+          const meta = document.createElement('span');
+          meta.className = 'slot-meta';
+          if (entry && entry.settings) {
+            const shapeLbl = SHAPE_LABELS[entry.settings.shape || 'circle'] || 'Circle';
+            const modeLbl = entry.settings.rainbowPerFinger ? 'Rainbow' : (entry.settings.color || '#00f5ff');
+            meta.textContent = `${shapeLbl} · ${modeLbl}`;
+          } else {
+            meta.textContent = 'Empty';
+          }
+
+          top.appendChild(tag);
+          top.appendChild(nameInput);
+          top.appendChild(meta);
+
+          const actions = document.createElement('div');
+          actions.className = 'btn-row';
+
+          const saveBtn = document.createElement('button');
+          saveBtn.className = 'sm primary';
+          saveBtn.textContent = 'Save';
+          saveBtn.addEventListener('click', async () => {
+            const res = await apiPost('/api/presets/save', { slot: i, name: nameInput.value.trim() });
+            const data = await res.json();
+            if (!res.ok) return showPresetMsg('err', data.error || 'Failed to save preset');
+            renderPresetSlots(data.slots);
+            showPresetMsg('ok', `Saved current visual style to Slot ${i + 1}`);
+          });
+
+          const loadBtn = document.createElement('button');
+          loadBtn.className = 'sm';
+          loadBtn.textContent = 'Load';
+          loadBtn.disabled = !entry;
+          loadBtn.addEventListener('click', async () => {
+            const res = await apiPost('/api/presets/load', { slot: i });
+            const data = await res.json();
+            if (!res.ok) return showPresetMsg('err', data.error || 'Failed to load preset');
+            if (data.config) {
+              currentConfig = data.config;
+              renderer.setConfig(currentConfig);
+              syncControlsFromConfig(currentConfig);
+            }
+            showPresetMsg('ok', `Loaded "${entry.name}"`);
+          });
+
+          const exportBtn = document.createElement('button');
+          exportBtn.className = 'sm';
+          exportBtn.textContent = 'Export';
+          exportBtn.disabled = !entry;
+          exportBtn.addEventListener('click', () => {
+            if (!entry) return;
+            const exportObj = {
+              format: 'adb-touch-overlay-preset',
+              version: 1,
+              name: entry.name,
+              exportedAt: new Date().toISOString(),
+              settings: entry.settings
+            };
+            const blob = new Blob([JSON.stringify(exportObj, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            const slug = (entry.name || `slot-${i + 1}`).toLowerCase().replace(/[^a-z0-9-_]+/g, '-').replace(/^-|-$/g, '') || `slot-${i + 1}`;
+            a.href = url;
+            a.download = `adb-touch-preset-${slug}.json`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+          });
+
+          const importBtn = document.createElement('button');
+          importBtn.className = 'sm';
+          importBtn.textContent = 'Import';
+          importBtn.addEventListener('click', () => {
+            pendingImportSlot = i;
+            const input = document.getElementById('presetImportInput');
+            input.value = '';
+            input.click();
+          });
+
+          const clearBtn = document.createElement('button');
+          clearBtn.className = 'sm danger';
+          clearBtn.textContent = 'Clear';
+          clearBtn.disabled = !entry;
+          clearBtn.addEventListener('click', async () => {
+            const res = await apiPost('/api/presets/delete', { slot: i });
+            const data = await res.json();
+            if (!res.ok) return showPresetMsg('err', data.error || 'Failed to clear slot');
+            renderPresetSlots(data.slots);
+            showPresetMsg('ok', `Cleared Slot ${i + 1}`);
+          });
+
+          actions.appendChild(saveBtn);
+          actions.appendChild(loadBtn);
+          actions.appendChild(exportBtn);
+          actions.appendChild(importBtn);
+          actions.appendChild(clearBtn);
+
+          card.appendChild(top);
+          card.appendChild(actions);
+          container.appendChild(card);
+        }
+      }
+
+      document.getElementById('presetImportInput').addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          const text = await file.text();
+          const parsed = JSON.parse(text);
+          const res = await apiPost('/api/presets/import', {
+            slot: pendingImportSlot,
+            data: parsed,
+            apply: true
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            return showPresetMsg('err', data.error || 'Invalid preset JSON file');
+          }
+          renderPresetSlots(data.slots);
+          if (data.config) {
+            currentConfig = data.config;
+            renderer.setConfig(currentConfig);
+            syncControlsFromConfig(currentConfig);
+          }
+          showPresetMsg('ok', `Imported preset into Slot ${pendingImportSlot + 1} and applied`);
+        } catch (err) {
+          showPresetMsg('err', `Could not read preset file: ${err.message}`);
+        }
+      });
+
+      function syncImagePreview(src) {
+        const thumb = document.getElementById('customImageThumb');
+        thumb.innerHTML = '';
+        if (src) {
+          const img = document.createElement('img');
+          img.src = src;
+          img.alt = 'Custom touch image';
+          thumb.appendChild(img);
+        } else {
+          thumb.textContent = 'None';
+        }
       }
 
       function syncControlsFromConfig(cfg) {
@@ -489,8 +889,8 @@
         document.getElementById('trailVal').textContent = cfg.trailDurationMs ?? 160;
         document.getElementById('color').value = cfg.color || '#00f5ff';
 
-        for (const id of ['flipX', 'flipY', 'darkOutline', 'glow', 'tapRipple', 'rainbowPerFinger', 'showSlotNumber', 'showAlignment']) {
-          document.getElementById(id).checked = Boolean(cfg[id]);
+        for (const id of ['flipX', 'flipY', 'darkOutline', 'glow', 'tapRipple', 'showCenterDot', 'rainbowPerFinger', 'showSlotNumber', 'showAlignment']) {
+          document.getElementById(id).checked = id === 'showCenterDot' ? cfg[id] !== false : Boolean(cfg[id]);
         }
 
         document.querySelectorAll('#rotButtons button').forEach((btn) => {
@@ -499,6 +899,23 @@
         document.querySelectorAll('#presetButtons button').forEach((btn) => {
           btn.classList.toggle('active', btn.dataset.preset === cfg.preset);
         });
+        const activeShape = cfg.shape || 'circle';
+        document.querySelectorAll('#shapeButtons button').forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.shape === activeShape);
+        });
+
+        document.getElementById('customImageBox').classList.toggle('hidden', activeShape !== 'image');
+        syncImagePreview(cfg.customImage || '');
+
+        const isRainbow = Boolean(cfg.rainbowPerFinger);
+        document.getElementById('rainbowEditorBox').classList.toggle('hidden', !isRainbow);
+        const palette = Array.isArray(cfg.rainbowColors) && cfg.rainbowColors.length === 10
+          ? cfg.rainbowColors
+          : DEFAULT_RAINBOW;
+        for (let i = 0; i < 10; i++) {
+          rainbowInputs[i].value = palette[i];
+        }
+
         const isAuto = Boolean(cfg.autoConnect);
         document.querySelectorAll('#connModeButtons button').forEach((btn) => {
           btn.classList.toggle('active', (btn.dataset.autoconnect === 'true') === isAuto);
@@ -566,6 +983,75 @@
         }
       }
 
+      // Custom image upload (JPG, JPEG, PNG, WebP) with automatic optimization for oversized files
+      async function readImageFileToDataUrl(file) {
+        const allowed = new Set(['image/jpeg', 'image/png', 'image/webp']);
+        if (!allowed.has(file.type)) {
+          throw new Error('Please choose a JPG, JPEG, PNG, or WebP image.');
+        }
+        const rawDataUrl = await new Promise((resolve, reject) => {
+          const fr = new FileReader();
+          fr.onload = () => resolve(String(fr.result || ''));
+          fr.onerror = () => reject(new Error('Failed to read image file.'));
+          fr.readAsDataURL(file);
+        });
+
+        const img = await new Promise((resolve, reject) => {
+          const el = new Image();
+          el.onload = () => resolve(el);
+          el.onerror = () => reject(new Error('Could not decode image file.'));
+          el.src = rawDataUrl;
+        });
+
+        const maxDim = 512;
+        if (img.naturalWidth <= maxDim && img.naturalHeight <= maxDim && rawDataUrl.length <= 900000) {
+          return rawDataUrl;
+        }
+
+        // Downscale preserving original aspect ratio so the canvas stays lightweight (still stretches to 1:1 on touch if non-square)
+        const scale = Math.min(maxDim / img.naturalWidth, maxDim / img.naturalHeight, 1);
+        const w = Math.max(1, Math.round(img.naturalWidth * scale));
+        const h = Math.max(1, Math.round(img.naturalHeight * scale));
+        const off = document.createElement('canvas');
+        off.width = w;
+        off.height = h;
+        const octx = off.getContext('2d', { alpha: true });
+        octx.drawImage(img, 0, 0, w, h);
+
+        const outMime = file.type === 'image/jpeg' ? 'image/jpeg' : 'image/png';
+        return outMime === 'image/jpeg' ? off.toDataURL('image/jpeg', 0.9) : off.toDataURL('image/png');
+      }
+
+      document.getElementById('uploadImageBtn').addEventListener('click', () => {
+        const input = document.getElementById('imageFileInput');
+        input.value = '';
+        input.click();
+      });
+
+      document.getElementById('imageFileInput').addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const errEl = document.getElementById('imageErr');
+        errEl.style.display = 'none';
+        try {
+          const dataUrl = await readImageFileToDataUrl(file);
+          const res = await postConfig({ shape: 'image', customImage: dataUrl, preset: 'custom' }, true);
+          if (res && !res.ok) {
+            const errData = await res.json().catch(() => ({}));
+            throw new Error(errData.error || 'Server rejected image');
+          }
+        } catch (err) {
+          errEl.textContent = err.message;
+          errEl.style.display = 'block';
+        }
+      });
+
+      document.getElementById('clearImageBtn').addEventListener('click', () => {
+        document.getElementById('imageErr').style.display = 'none';
+        postConfig({ customImage: '' }, true);
+      });
+
+      // Sliders & pickers
       const rangeBindings = [
         ['delayMs', 'delayVal', Number],
         ['radius', 'radiusVal', Number],
@@ -588,7 +1074,7 @@
         postConfig({ color: e.target.value, preset: 'custom', rainbowPerFinger: false });
       });
 
-      for (const id of ['flipX', 'flipY', 'darkOutline', 'glow', 'tapRipple', 'rainbowPerFinger', 'showSlotNumber', 'showAlignment']) {
+      for (const id of ['flipX', 'flipY', 'darkOutline', 'glow', 'tapRipple', 'showCenterDot', 'rainbowPerFinger', 'showSlotNumber', 'showAlignment']) {
         document.getElementById(id).addEventListener('change', (e) => {
           postConfig({ [id]: e.target.checked });
         });
@@ -596,7 +1082,7 @@
 
       document.querySelectorAll('[data-delay-delta]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          const next = Math.min(250, Math.max(0, (Number(currentConfig.delayMs) || 0) + Number(btn.dataset.delayDelta)));
+          const next = Math.min(500, Math.max(0, (Number(currentConfig.delayMs) || 0) + Number(btn.dataset.delayDelta)));
           postConfig({ delayMs: next });
         });
       });
@@ -614,11 +1100,17 @@
         });
       });
 
+      document.querySelectorAll('#shapeButtons button').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          postConfig({ shape: btn.dataset.shape });
+        });
+      });
+
       document.querySelectorAll('#connModeButtons button').forEach((btn) => {
         btn.addEventListener('click', () => {
           const nextAuto = btn.dataset.autoconnect === 'true';
           if (Boolean(currentConfig.autoConnect) === nextAuto) return;
-          postConfig({ autoConnect: nextAuto });
+          postConfig({ autoConnect: nextAuto }, true);
         });
       });
 
@@ -626,11 +1118,7 @@
         document.getElementById('previewBox').classList.toggle('bright-bg');
       });
       document.getElementById('testTapBtn').addEventListener('click', () => {
-        fetch('/api/test-tap', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: '{}'
-        });
+        apiPost('/api/test-tap', {});
       });
       document.getElementById('copyObsBtn').addEventListener('click', async () => {
         const url = document.getElementById('obsUrl').textContent;
@@ -642,11 +1130,7 @@
         } catch {}
       });
       document.getElementById('detectRotBtn').addEventListener('click', async () => {
-        const res = await fetch('/api/detect-orientation', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: '{}'
-        });
+        const res = await apiPost('/api/detect-orientation', {});
         const data = await res.json();
         if (data.config) {
           currentConfig = data.config;
@@ -658,11 +1142,7 @@
       deviceSelect.addEventListener('change', () => {
         const serial = deviceSelect.value;
         if (!serial) return;
-        fetch('/api/select-device', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ serial })
-        });
+        apiPost('/api/select-device', { serial });
       });
 
       document.getElementById('refreshDevicesBtn').addEventListener('click', async () => {
@@ -672,36 +1152,26 @@
       });
 
       document.getElementById('disconnectBtn').addEventListener('click', () => {
-        fetch('/api/disconnect', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: '{}'
-        });
+        apiPost('/api/disconnect', {});
       });
 
       document.getElementById('reconnectBtn').addEventListener('click', () => {
-        fetch('/api/reconnect', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: '{}'
-        });
+        apiPost('/api/reconnect', {});
       });
 
       document.getElementById('connectBtn').addEventListener('click', async () => {
         const addr = document.getElementById('adbAddr').value.trim();
         const errEl = document.getElementById('adbErr');
         errEl.style.display = 'none';
-        const res = await fetch('/api/connect', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ address: addr })
-        });
+        const res = await apiPost('/api/connect', { address: addr });
         const data = await res.json();
         if (!res.ok) {
           errEl.textContent = data.error || 'Failed to connect';
           errEl.style.display = 'block';
         }
       });
+
+      renderPresetSlots(currentSlots);
 
       function connectSse() {
         const es = new EventSource('/events');
@@ -710,6 +1180,11 @@
             currentConfig = JSON.parse(e.data);
             renderer.setConfig(currentConfig);
             syncControlsFromConfig(currentConfig);
+          } catch {}
+        });
+        es.addEventListener('presets', (e) => {
+          try {
+            renderPresetSlots(JSON.parse(e.data));
           } catch {}
         });
         es.addEventListener('status', (e) => {

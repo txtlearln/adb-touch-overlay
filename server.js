@@ -10,7 +10,12 @@ const PORT = Number(process.env.PORT) || 8765;
 const HOST = process.env.HOST || '127.0.0.1';
 const ALLOW_PUBLIC_ADB = process.env.ALLOW_PUBLIC_ADB === '1';
 const CONFIG_PATH = path.join(__dirname, 'config.json');
+const PRESETS_PATH = path.join(__dirname, 'presets.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
+
+const MAX_BODY_BYTES = 2 * 1024 * 1024; // 2 MB cap (allows compact custom touch image / preset JSON)
+const MAX_IMAGE_DATA_URL_LEN = 1_500_000;
+const PRESET_SLOT_COUNT = 3;
 
 // Linux evdev event types & codes
 const EV_SYN = 0x00;
@@ -27,6 +32,19 @@ const ABS_MT_POSITION_Y = 0x0036;
 const ABS_MT_TRACKING_ID = 0x0039;
 const ABS_MT_PRESSURE = 0x003a;
 
+const DEFAULT_RAINBOW_COLORS = [
+  '#00f5ff', // Finger 1 - Cyan
+  '#ff2e93', // Finger 2 - Hot Pink
+  '#ffe600', // Finger 3 - Yellow
+  '#39ff14', // Finger 4 - Neon Green
+  '#ff7b00', // Finger 5 - Orange
+  '#b967ff', // Finger 6 - Violet
+  '#00ffa2', // Finger 7 - Mint
+  '#ff3b3b', // Finger 8 - Red
+  '#4da6ff', // Finger 9 - Sky Blue
+  '#ff66d9'  // Finger 10 - Magenta
+];
+
 const DEFAULT_CONFIG = {
   autoConnect: false,    // false = Manual (default, disables ADB mDNS auto-connect), true = Auto-Connect
   rotation: 90,          // 0, 90, 180, 270 (90/270 for landscape tablets)
@@ -34,6 +52,8 @@ const DEFAULT_CONFIG = {
   flipY: false,
   delayMs: 50,           // Capture-card sync offset in ms (0-500)
   preset: 'neon-cyan',   // neon-cyan | arcade-pink | rainbow | crisp-white | custom
+  shape: 'circle',       // circle | square | triangle | star5 | star4-plus | star4-x | image
+  customImage: '',       // Validated data:image/(png|jpeg|webp);base64,... or ''
   color: '#00f5ff',
   fillAlpha: 0.22,
   radius: 34,            // px on 1920-wide canvas (auto-scales with canvas width)
@@ -46,14 +66,41 @@ const DEFAULT_CONFIG = {
   rippleDurationMs: 260,
   trailDurationMs: 160,  // 0 disables trails
   trailWidth: 16,
+  showCenterDot: true,   // Toggle center pinpoint dot inside shape
   showSlotNumber: false,
   showAlignment: false,  // Temporary OBS positioning helper
-  rainbowPerFinger: false
+  rainbowPerFinger: false,
+  rainbowColors: DEFAULT_RAINBOW_COLORS.slice()
 };
+
+// Visual-only keys stored in custom preset slots (hardware/sync settings stay untouched when loading presets)
+const PRESET_VISUAL_KEYS = [
+  'preset',
+  'shape',
+  'customImage',
+  'color',
+  'fillAlpha',
+  'radius',
+  'strokeWidth',
+  'opacity',
+  'darkOutline',
+  'glow',
+  'tapRipple',
+  'rippleScale',
+  'rippleDurationMs',
+  'trailDurationMs',
+  'trailWidth',
+  'showCenterDot',
+  'showSlotNumber',
+  'rainbowPerFinger',
+  'rainbowColors'
+];
 
 const VALID_ROTATIONS = new Set([0, 90, 180, 270]);
 const VALID_PRESETS = new Set(['neon-cyan', 'arcade-pink', 'rainbow', 'crisp-white', 'custom']);
+const VALID_SHAPES = new Set(['circle', 'square', 'triangle', 'star5', 'star4-plus', 'star4-x', 'image']);
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+const IMAGE_DATA_URL_RE = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/;
 
 const CONFIG_SCHEMA = {
   autoConnect: { type: 'boolean' },
@@ -62,6 +109,8 @@ const CONFIG_SCHEMA = {
   flipY: { type: 'boolean' },
   delayMs: { type: 'number', min: 0, max: 500, integer: true },
   preset: { type: 'enum', values: VALID_PRESETS },
+  shape: { type: 'enum', values: VALID_SHAPES },
+  customImage: { type: 'imageDataUrl' },
   color: { type: 'color' },
   fillAlpha: { type: 'number', min: 0, max: 0.8 },
   radius: { type: 'number', min: 8, max: 120 },
@@ -74,10 +123,35 @@ const CONFIG_SCHEMA = {
   rippleDurationMs: { type: 'number', min: 50, max: 1000, integer: true },
   trailDurationMs: { type: 'number', min: 0, max: 1000, integer: true },
   trailWidth: { type: 'number', min: 2, max: 60 },
+  showCenterDot: { type: 'boolean' },
   showSlotNumber: { type: 'boolean' },
   showAlignment: { type: 'boolean' },
-  rainbowPerFinger: { type: 'boolean' }
+  rainbowPerFinger: { type: 'boolean' },
+  rainbowColors: { type: 'colorArray', length: 10 }
 };
+
+function verifyImageMagicBytes(mimeSubtype, base64Str) {
+  try {
+    // Only need the first 16 bytes (24 base64 chars) to verify magic header
+    const head = Buffer.from(base64Str.slice(0, 24), 'base64');
+    if (mimeSubtype === 'png') {
+      return head.length >= 8 &&
+        head[0] === 0x89 && head[1] === 0x50 && head[2] === 0x4e && head[3] === 0x47 &&
+        head[4] === 0x0d && head[5] === 0x0a && head[6] === 0x1a && head[7] === 0x0a;
+    }
+    if (mimeSubtype === 'jpeg') {
+      return head.length >= 3 && head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff;
+    }
+    if (mimeSubtype === 'webp') {
+      return head.length >= 12 &&
+        head.subarray(0, 4).toString('ascii') === 'RIFF' &&
+        head.subarray(8, 12).toString('ascii') === 'WEBP';
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
 
 function validateConfigValue(key, val) {
   const rule = CONFIG_SCHEMA[key];
@@ -104,6 +178,38 @@ function validateConfigValue(key, val) {
     return { ok: true, value: val.toLowerCase() };
   }
 
+  if (rule.type === 'colorArray') {
+    if (!Array.isArray(val) || val.length !== rule.length) {
+      return { ok: false, error: `${key} must be an array of ${rule.length} hex colors` };
+    }
+    const clean = [];
+    for (let i = 0; i < val.length; i++) {
+      if (typeof val[i] !== 'string' || !HEX_COLOR_RE.test(val[i])) {
+        return { ok: false, error: `${key}[${i}] must be a 6-digit hex color` };
+      }
+      clean.push(val[i].toLowerCase());
+    }
+    return { ok: true, value: clean };
+  }
+
+  if (rule.type === 'imageDataUrl') {
+    if (typeof val !== 'string') {
+      return { ok: false, error: `${key} must be a string` };
+    }
+    if (val === '') return { ok: true, value: '' };
+    if (val.length > MAX_IMAGE_DATA_URL_LEN) {
+      return { ok: false, error: 'Custom image is too large (max ~1 MB after optimization)' };
+    }
+    const match = val.match(IMAGE_DATA_URL_RE);
+    if (!match) {
+      return { ok: false, error: 'Custom image must be a valid PNG, JPEG, or WebP data URL' };
+    }
+    if (!verifyImageMagicBytes(match[1], match[2])) {
+      return { ok: false, error: 'Custom image file signature does not match its declared PNG/JPEG/WebP type' };
+    }
+    return { ok: true, value: val };
+  }
+
   if (rule.type === 'number') {
     if (typeof val !== 'number' || !Number.isFinite(val)) {
       return { ok: false, error: `${key} must be a finite number` };
@@ -115,6 +221,72 @@ function validateConfigValue(key, val) {
   }
 
   return { ok: false, error: `Unsupported schema for ${key}` };
+}
+
+function sanitizeVisualSettings(rawObj) {
+  const out = {};
+  if (!rawObj || typeof rawObj !== 'object' || Array.isArray(rawObj)) {
+    return { ok: false, error: 'Preset settings must be an object' };
+  }
+  for (const key of PRESET_VISUAL_KEYS) {
+    if (!Object.prototype.hasOwnProperty.call(rawObj, key)) continue;
+    const check = validateConfigValue(key, rawObj[key]);
+    if (!check.ok) {
+      return { ok: false, error: check.error };
+    }
+    out[key] = check.value;
+  }
+  return { ok: true, settings: out };
+}
+
+function extractVisualSettingsFromConfig(cfg) {
+  const out = {};
+  for (const key of PRESET_VISUAL_KEYS) {
+    const val = cfg[key];
+    out[key] = Array.isArray(val) ? val.slice() : val;
+  }
+  return out;
+}
+
+function createEmptyPresetSlots() {
+  return Array.from({ length: PRESET_SLOT_COUNT }, () => null);
+}
+
+function loadPresetSlots() {
+  const slots = createEmptyPresetSlots();
+  try {
+    if (fs.existsSync(PRESETS_PATH)) {
+      const raw = JSON.parse(fs.readFileSync(PRESETS_PATH, 'utf8'));
+      if (Array.isArray(raw)) {
+        for (let i = 0; i < PRESET_SLOT_COUNT; i++) {
+          const item = raw[i];
+          if (!item || typeof item !== 'object') continue;
+          const check = sanitizeVisualSettings(item.settings);
+          if (check.ok) {
+            const safeName = typeof item.name === 'string' && item.name.trim()
+              ? item.name.trim().slice(0, 40)
+              : `Slot ${i + 1}`;
+            slots[i] = {
+              name: safeName,
+              savedAt: typeof item.savedAt === 'string' ? item.savedAt : new Date().toISOString(),
+              settings: check.settings
+            };
+          }
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('[presets] Failed to load presets.json, starting empty:', err.message);
+  }
+  return slots;
+}
+
+function savePresetSlots(slots) {
+  try {
+    fs.writeFileSync(PRESETS_PATH, JSON.stringify(slots, null, 2), 'utf8');
+  } catch (err) {
+    console.error('[presets] Failed to save presets.json:', err.message);
+  }
 }
 
 function parseStrictIPv4(ip) {
@@ -134,12 +306,12 @@ function parseStrictIPv4(ip) {
 function isPrivateOrLocalIPv4(ip) {
   const o = parseStrictIPv4(ip);
   if (!o) return false;
-  if (o[0] === 10) return true;                           // 10.0.0.0/8 (RFC 1918)
-  if (o[0] === 172 && o[1] >= 16 && o[1] <= 31) return true; // 172.16.0.0/12 (RFC 1918)
-  if (o[0] === 192 && o[1] === 168) return true;          // 192.168.0.0/16 (RFC 1918)
-  if (o[0] === 127) return true;                          // 127.0.0.0/8 (loopback)
-  if (o[0] === 169 && o[1] === 254) return true;          // 169.254.0.0/16 (link-local)
-  if (o[0] === 100 && o[1] >= 64 && o[1] <= 127) return true; // 100.64.0.0/10 (CGNAT / Tailscale)
+  if (o[0] === 10) return true;
+  if (o[0] === 172 && o[1] >= 16 && o[1] <= 31) return true;
+  if (o[0] === 192 && o[1] === 168) return true;
+  if (o[0] === 127) return true;
+  if (o[0] === 169 && o[1] === 254) return true;
+  if (o[0] === 100 && o[1] >= 64 && o[1] <= 127) return true;
   return false;
 }
 
@@ -204,7 +376,6 @@ function isAllowedHostHeader(hostHeader) {
   if (hostname === HOST.toLowerCase()) {
     return true;
   }
-  // In Dual-PC (0.0.0.0) mode, allow private LAN IPv4 literals only (blocks external DNS rebinding)
   return isPrivateOrLocalIPv4(hostname);
 }
 
@@ -245,7 +416,7 @@ function validatePostCsrf(req) {
 }
 
 function loadConfig() {
-  const cfg = { ...DEFAULT_CONFIG };
+  const cfg = { ...DEFAULT_CONFIG, rainbowColors: DEFAULT_RAINBOW_COLORS.slice() };
   try {
     if (fs.existsSync(CONFIG_PATH)) {
       const raw = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8'));
@@ -276,6 +447,7 @@ function saveConfig(cfg) {
 }
 
 let config = loadConfig();
+let presetSlots = loadPresetSlots();
 
 // Connected SSE clients
 const sseClients = new Set();
@@ -364,7 +536,6 @@ function getAdbEnv(autoConnectMode = config.autoConnect) {
     delete env.ADB_MDNS;
     delete env.ADB_MDNS_AUTO_CONNECT;
   } else {
-    // Disable ADB's Wi-Fi mDNS auto-discovery/auto-connect in Manual mode
     env.ADB_MDNS = '0';
     env.ADB_MDNS_AUTO_CONNECT = '0';
   }
@@ -398,12 +569,12 @@ async function restartAdbDaemon(autoConnectMode = config.autoConnect) {
   try {
     await runAdb(['disconnect'], 3000, env);
   } catch {
-    // ignore if daemon wasn't running
+    // ignore
   }
   try {
     await runAdb(['kill-server'], 4000, env);
   } catch {
-    // ignore if daemon wasn't running
+    // ignore
   }
   await runAdb(['start-server'], 8000, env);
   state.adbRunning = true;
@@ -928,12 +1099,15 @@ function runTestPattern() {
 function readJsonBody(req) {
   return new Promise((resolve, reject) => {
     let data = '';
+    let byteLen = 0;
     req.on('data', (chunk) => {
-      data += chunk;
-      if (data.length > 64 * 1024) {
-        reject(new Error('Body too large'));
+      byteLen += Buffer.byteLength(chunk);
+      if (byteLen > MAX_BODY_BYTES) {
+        reject(new Error('Body too large (max 2 MB)'));
         req.destroy();
+        return;
       }
+      data += chunk;
     });
     req.on('end', () => {
       if (!data) return resolve({});
@@ -982,8 +1156,15 @@ function serveFile(res, filePath, contentType) {
   });
 }
 
+function parseSlotIndex(rawSlot) {
+  const idx = Number(rawSlot);
+  if (!Number.isInteger(idx) || idx < 0 || idx >= PRESET_SLOT_COUNT) {
+    return -1;
+  }
+  return idx;
+}
+
 const server = http.createServer(async (req, res) => {
-  // 1. DNS Rebinding protection: strictly verify Host header on every request
   if (!isAllowedHostHeader(req.headers.host)) {
     return sendJson(res, 403, { error: 'Forbidden: invalid Host header' });
   }
@@ -991,7 +1172,6 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${HOST}:${PORT}`);
   const pathname = url.pathname;
 
-  // 2. CSRF protection on all state-changing POST /api/* endpoints
   if (req.method === 'POST' && pathname.startsWith('/api/')) {
     const csrf = validatePostCsrf(req);
     if (!csrf.ok) {
@@ -1024,6 +1204,7 @@ const server = http.createServer(async (req, res) => {
     sseClients.add(res);
 
     sendSse(res, 'config', config);
+    sendSse(res, 'presets', presetSlots);
     sendSse(res, 'status', getPublicStatus());
 
     req.on('close', () => {
@@ -1034,6 +1215,100 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === 'GET' && pathname === '/api/status') {
     return sendJson(res, 200, getPublicStatus());
+  }
+
+  if (req.method === 'GET' && pathname === '/api/presets') {
+    return sendJson(res, 200, { slots: presetSlots });
+  }
+
+  if (req.method === 'POST' && pathname === '/api/presets/save') {
+    try {
+      const body = await readJsonBody(req);
+      const idx = parseSlotIndex(body.slot);
+      if (idx === -1) return sendJson(res, 400, { error: 'slot must be 0, 1, or 2' });
+      const rawName = typeof body.name === 'string' ? body.name.trim().slice(0, 40) : '';
+      const slotEntry = {
+        name: rawName || `Slot ${idx + 1}`,
+        savedAt: new Date().toISOString(),
+        settings: extractVisualSettingsFromConfig(config)
+      };
+      presetSlots[idx] = slotEntry;
+      savePresetSlots(presetSlots);
+      broadcast('presets', presetSlots);
+      return sendJson(res, 200, { ok: true, slot: idx, entry: slotEntry, slots: presetSlots });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message });
+    }
+  }
+
+  if (req.method === 'POST' && pathname === '/api/presets/load') {
+    try {
+      const body = await readJsonBody(req);
+      const idx = parseSlotIndex(body.slot);
+      if (idx === -1) return sendJson(res, 400, { error: 'slot must be 0, 1, or 2' });
+      const entry = presetSlots[idx];
+      if (!entry) return sendJson(res, 404, { error: `Slot ${idx + 1} is empty` });
+      const check = sanitizeVisualSettings(entry.settings);
+      if (!check.ok) return sendJson(res, 400, { error: check.error });
+      config = { ...config, ...check.settings };
+      saveConfig(config);
+      broadcast('config', config);
+      return sendJson(res, 200, { ok: true, config });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message });
+    }
+  }
+
+  if (req.method === 'POST' && pathname === '/api/presets/delete') {
+    try {
+      const body = await readJsonBody(req);
+      const idx = parseSlotIndex(body.slot);
+      if (idx === -1) return sendJson(res, 400, { error: 'slot must be 0, 1, or 2' });
+      presetSlots[idx] = null;
+      savePresetSlots(presetSlots);
+      broadcast('presets', presetSlots);
+      return sendJson(res, 200, { ok: true, slots: presetSlots });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message });
+    }
+  }
+
+  if (req.method === 'POST' && pathname === '/api/presets/import') {
+    try {
+      const body = await readJsonBody(req);
+      const idx = parseSlotIndex(body.slot);
+      if (idx === -1) return sendJson(res, 400, { error: 'slot must be 0, 1, or 2' });
+      const data = body.data;
+      if (!data || typeof data !== 'object' || Array.isArray(data)) {
+        return sendJson(res, 400, { error: 'Preset file must be a JSON object' });
+      }
+      // Accept either { name, settings: {...} } or a flat visual settings object
+      const rawSettings = data.settings && typeof data.settings === 'object' ? data.settings : data;
+      const check = sanitizeVisualSettings(rawSettings);
+      if (!check.ok) return sendJson(res, 400, { error: check.error });
+      if (Object.keys(check.settings).length === 0) {
+        return sendJson(res, 400, { error: 'Preset JSON contained no valid visual settings' });
+      }
+      const safeName = typeof data.name === 'string' && data.name.trim()
+        ? data.name.trim().slice(0, 40)
+        : `Imported Slot ${idx + 1}`;
+      presetSlots[idx] = {
+        name: safeName,
+        savedAt: new Date().toISOString(),
+        settings: { ...extractVisualSettingsFromConfig(DEFAULT_CONFIG), ...check.settings }
+      };
+      savePresetSlots(presetSlots);
+      broadcast('presets', presetSlots);
+
+      if (body.apply !== false) {
+        config = { ...config, ...presetSlots[idx].settings };
+        saveConfig(config);
+        broadcast('config', config);
+      }
+      return sendJson(res, 200, { ok: true, slot: idx, entry: presetSlots[idx], slots: presetSlots, config });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message });
+    }
   }
 
   if (req.method === 'GET' && pathname === '/api/devices') {

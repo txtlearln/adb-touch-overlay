@@ -1,5 +1,6 @@
-# User runtime config (auto-generated on first change)
+# User runtime config & custom preset slots (auto-generated)
 config.json
+presets.json
 
 # OS / editor clutter
 .DS_Store

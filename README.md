@@ -57,10 +57,10 @@ Touch:  Android Tablet ──(Wireless ADB)──▶ Node.js Bridge ──(SSE)�
 - **Full 10-Finger Multi-Touch:** Parses Linux Multi-Touch Protocol Type B (`ABS_MT_SLOT`, `ABS_MT_TRACKING_ID`, `ABS_MT_POSITION_X/Y`) via `adb exec-out getevent`.
 - **Auto-Detection:** Automatically finds your tablet's touchscreen `/dev/input/eventX` node and exact digitizer coordinate bounds (no hardcoded device paths or pixel math).
 - **Capture-Card Sync Delay (`0–500 ms`):** Built-in frame delay buffer with `±1 ms` and `±10 ms` fine-tuning so taps land on the exact frame notes hit the judgment line.
-- **High-Contrast Rhythm Visuals:**
-  - Bold rings with optional **high-contrast dark outlines** so touches stay readable over both bright flashes and dark backgrounds.
-  - **Tap ripple bursts**, **smooth tapered slide/flick trails**, **neon glow**, **rainbow color-per-finger**, and optional **finger slot numbers**.
-  - Built-in presets (*Neon Cyan*, *Arcade Pink*, *Rainbow Multi-Finger*, *Crisp White*) + live customizer.
+- **High-Contrast Rhythm Visuals & Custom Shapes:**
+  - **7 Touch Styles:** Circle, Square, Triangle, 5-Star, 4-Star (`+`), 4-Star (`×`), and **Custom Image Upload** (JPG, JPEG, PNG with transparency, or WebP — 1:1 recommended, any ratio supported).
+  - Bold outlines with optional **high-contrast dark outlines**, **toggleable center dot**, **shape-matched tap ripple bursts**, **smooth tapered slide/flick trails**, **neon glow**, **10-finger customizable rainbow colors**, and optional **finger slot numbers**.
+  - **Built-in Quick Presets + 3 Saved Preset Slots:** Save, load, import, and export up to 3 custom visual presets as `.json` files (including custom images & rainbow palettes) without overwriting your sync delay or rotation.
 - **OBS Alignment Helper:** Toggleable corner brackets (`TL / TR / BL / BR`) and crosshair in OBS so you can align the overlay pixel-perfectly over your capture card in seconds.
 - **Safe ADB Lifecycle & Manual/Auto-Connect Toggle:** Defaults to **Manual mode** (`ADB_MDNS=0`) so ADB never silently auto-connects over Wi-Fi, with an optional **Auto-Connect** toggle in the Control Panel. Closing the server or clicking **Disconnect ADB** automatically runs `adb disconnect` and `adb kill-server` so no background ADB daemon lingers after your session.
 - **Rotation & Multi-Device Support:** `0° / 90° / 180° / 270°` rotation buttons + Auto-Detect Orientation, `Flip X/Y`, multi-device selector, wireless `IP:Port` connect box, and a one-click **Disconnect ADB** button.
@@ -208,7 +208,7 @@ PORT=8766 node server.js
 
 ---
 
-## Optional: Dual-PC Stream Setup (Not recommended due to security reasons)
+## Optional: Dual-PC Stream Setup (Not recommended due to security reason)
 
 > [!WARNING]
 > **Security notice:** By default, the server binds to `127.0.0.1` (localhost only) so only apps on the same PC can reach it. The Control Panel has **no authentication** and exposes endpoints that run `adb connect` / `adb disconnect`. Binding to `0.0.0.0` exposes both the overlay and Control Panel to every device on your network. **Only do this on a trusted private home LAN—never on public, shared, or university Wi-Fi. Make sure you know what you are doing before proceeding—consider this your final warning.**
