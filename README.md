@@ -79,6 +79,44 @@ Touch:  Android Tablet ──(Wireless ADB)──▶ Node.js Bridge ──(SSE)�
 
 ---
 
+## Recommended Hardware & Setup
+
+### Essentials (Must-Have)
+- **Android phone or tablet** supporting **USB-C DisplayPort Alt Mode** (wired video output)
+- **Video capture card**
+- **Stable Wi-Fi network** (5 GHz Wi-Fi or PC on Ethernet recommended)
+- **USB-C charger**
+- **Software:** OBS Studio + `adb-touch-overlay`
+
+### By Playstyle
+- **Standard Flat-Desk Rhythm Games** (*Arcaea, Phigros, Project Sekai, Milthm, Paradigm: Reboot, etc.*):
+  - Either a **USB-C hub + video cable** or a **dedicated USB-C to HDMI/DP cable**, depending on your capture card's input port *(double-check your gear's ports before buying)*.
+  - **Anti-slip mat** (keeps the tablet steady during fast taps/slides).
+  - **USB-C charger** (especially helpful if using a PD-passthrough hub or cable).
+- **Rotaeno (Handheld Rotation):**
+  - A **dedicated USB-C to HDMI/DP cable** is strongly recommended over a USB-C hub—hubs are bulky when rotating frequently and are prone to losing the video signal mid-spin.
+
+### Author's Setup (Reference)
+
+<p>
+  <img src="./docs/setup.jpg" alt="Author's hardware setup: Xiaomi Pad 6, UGREEN 55330 USB-C to HDMI cable, UGREEN 25854 capture card, and UGREEN 45W GaN charger with Genshin Impact Edition PD cable" width="720" />
+</p>
+
+| Gear | Approx. Price (USD) |
+| :--- | :---: |
+| **Xiaomi Pad 6** *(regional reference price)* | ~$349–$399 |
+| **UGREEN 55330** USB-C to HDMI 4K Cable | ~$9.30 |
+| **UGREEN 25854** HD USB Video Capture Card | ~$12.40 |
+| **UGREEN 65050** 45W USB-C GaN Fast Charger + **UGREEN 45063GI** USB-C to USB-C PD Cable *(Genshin Impact Edition)* | ~$13.70 |
+
+> *Notes:*
+> - *Accessory prices are converted from what I originally paid in Thailand (including shipping and discounts), while the tablet price reflects typical regional retail pricing.*
+> - *Warning: The **Xiaomi Pad 6 is getting old now**—if you're buying a tablet today, go for something newer like the **Pad 7 or Pad 8** instead unless you find an absolute steal of a deal.*
+> - *Some items are purely optional—especially the Genshin Impact Edition charging cable; any standard USB-C PD cable works just as well, the author just wants to flex. Better alternatives also exist for gear like the capture card.*
+> - *No, UGREEN did not sponsor this project—I just genuinely like their gear because it offers solid build quality at a very reasonable price.*
+
+---
+
 ## Not a cheating tool
 
 This tool only reads touch events and draws them in OBS on your PC.
